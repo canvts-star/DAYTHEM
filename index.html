@@ -1,0 +1,2724 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thu Học Phí Hàng Buổi & Theo Tháng — Lớp 3, 5, 7 : 7G</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .sticky-col-2 {
+      position: sticky;
+      left: 44px;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-3">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerClassTitle" class="text-base sm:text-lg font-bold text-slate-900 truncate">
+            Học thêm (3, 5, 7 : 7G)
+          </h1>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">
+            <span>Thu học phí</span>
+            <span>•</span>
+            <span id="headerFeeBadge" class="font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">30.000đ / buổi</span>
+            <span id="headerMonthlyBadge" class="font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">12 buổi / tháng</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnSyncStatus" type="button" title="Trạng thái đồng bộ Firebase (bấm để đồng bộ ngay)"
+          class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+          <span id="syncLabel" class="hidden md:inline">Đang kết nối...</span>
+        </button>
+        <button id="btnCopyReport" type="button"
+          class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          <i data-lucide="clipboard-copy" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Báo cáo nhanh</span>
+        </button>
+        <button id="btnNewSessionTop" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+          <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+          <span>Tạo buổi</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-6xl mx-auto px-3 sm:px-6 flex gap-1 overflow-x-auto no-scrollbar border-t border-slate-100">
+      <button type="button" data-tab="collect" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+        <span>Thu theo buổi</span>
+      </button>
+      <button type="button" data-tab="monthly" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+        <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
+        <span>Đóng theo tháng</span>
+        <span id="monthlyTabBadge" class="hidden ml-0.5 px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-indigo-100 text-indigo-700">0</span>
+      </button>
+      <button type="button" data-tab="matrix" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+        <i data-lucide="table-2" class="w-4 h-4"></i>
+        <span>Bảng tổng hợp</span>
+      </button>
+      <button type="button" data-tab="debt" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+        <i data-lucide="alert-circle" class="w-4 h-4"></i>
+        <span>Công nợ</span>
+        <span id="debtTabBadge" class="hidden ml-0.5 px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 text-rose-700">0</span>
+      </button>
+      <button type="button" data-tab="students" class="tab-btn flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span>Danh sách & Cài đặt</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- KPI Summary Row -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Đã thu buổi này</span>
+          <i data-lucide="banknote" class="w-4 h-4 text-emerald-600"></i>
+        </div>
+        <div id="kpiSessionCollected" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-emerald-700">0đ</div>
+        <div id="kpiSessionPaidCount" class="mt-0.5 text-xs text-slate-500">0 học sinh đã đóng</div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Nợ buổi này</span>
+          <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+        </div>
+        <div id="kpiSessionDebt" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-amber-600">0đ</div>
+        <div id="kpiSessionDebtCount" class="mt-0.5 text-xs text-slate-500">0 học sinh chưa đóng</div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Tổng đã thu (tất cả)</span>
+          <i data-lucide="piggy-bank" class="w-4 h-4 text-blue-600"></i>
+        </div>
+        <div id="kpiTotalCollected" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-slate-900">0đ</div>
+        <div id="kpiTotalSessions" class="mt-0.5 text-xs text-slate-500">0 buổi học</div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+          <span>Tổng nợ (cũ + mới)</span>
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-500"></i>
+        </div>
+        <div id="kpiTotalDebt" class="mt-1.5 text-xl sm:text-2xl font-extrabold text-rose-600">0đ</div>
+        <div id="kpiTotalDebtStudents" class="mt-0.5 text-xs text-slate-500">0 học sinh còn nợ</div>
+      </div>
+    </section>
+
+    <!-- TAB 1: COLLECT BY SESSION -->
+    <section id="view-collect" class="space-y-4">
+      <!-- Session Selector & Controls -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <label for="sessionSelect" class="text-sm font-semibold text-slate-700">Buổi học:</label>
+            <select id="sessionSelect"
+              class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </select>
+            <button id="btnDeleteCurrentSession" type="button" title="Xoá buổi học này"
+              class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnMarkAllPaid" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+              <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+              <span>Đóng tất cả</span>
+            </button>
+            <button id="btnMarkAllUnpaid" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition">
+              <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+              <span>Có mặt (chưa đóng)</span>
+            </button>
+            <button id="btnResetSession" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              <span>Đặt lại buổi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="flex flex-col md:flex-row md:items-center gap-3 pt-2 border-t border-slate-100">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="searchStudentInput" type="text" placeholder="Tìm nhanh tên học sinh hoặc STT..."
+              class="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" data-filter="all" class="filter-chip px-3 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap">Tất cả</button>
+            <button type="button" data-filter="paid" class="filter-chip px-3 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap">Đã đóng</button>
+            <button type="button" data-filter="unpaid" class="filter-chip px-3 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap">Nợ buổi này</button>
+            <button type="button" data-filter="has-debt" class="filter-chip px-3 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap">Có nợ (cũ/mới)</button>
+            <button type="button" data-filter="absent" class="filter-chip px-3 py-1.5 rounded-full text-xs font-semibold transition whitespace-nowrap">Vắng / Chưa chấm</button>
+          </div>
+
+          <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer shrink-0 select-none">
+            <input id="toggleHideInactive" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span>Ẩn HS đã nghỉ</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Student Collection List -->
+      <div id="collectListContainer" class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
+      </div>
+    </section>
+
+    <!-- TAB 2: MONTHLY STUDENTS (12 SESSIONS = 1 MONTH) -->
+    <section id="view-monthly" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="calendar-check-2" class="w-5 h-5 text-indigo-600"></i>
+              <span>Học sinh đóng theo tháng (<span id="monthlyTargetLabel">12</span> buổi = đủ tháng)</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Định mức <strong id="monthlyFeeLabel" class="text-indigo-700">360.000đ / tháng</strong> • Chấm "Có mặt (+1 buổi)" trực tiếp cho từng buổi học hoặc cộng buổi cũ bên dưới; đủ <span id="monthlyTargetLabel2">12</span> buổi bấm <strong>Thu tháng</strong> để chốt chu kỳ.
+            </p>
+          </div>
+          <button id="btnCopyMonthlyReport" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Sao chép DS tháng</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-100">
+          <div class="flex items-center gap-2 flex-wrap">
+            <label for="monthlySessionSelect" class="text-xs sm:text-sm font-semibold text-slate-700">Điểm danh buổi:</label>
+            <select id="monthlySessionSelect"
+              class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </select>
+          </div>
+          <button id="btnMarkAllMonthlyPresent" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition shrink-0">
+            <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+            <span>Có mặt tất cả HS tháng</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Monthly Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-white rounded-xl border border-indigo-100 p-3.5 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Số HS đóng theo tháng</div>
+          <div id="kpiMonthlyStudentsCount" class="mt-1 text-xl font-extrabold text-indigo-700">7 HS</div>
+        </div>
+        <div class="bg-white rounded-xl border border-amber-100 p-3.5 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Đã đủ 12 buổi (cần thu)</div>
+          <div id="kpiMonthlyDueCount" class="mt-1 text-xl font-extrabold text-amber-600">0 HS</div>
+        </div>
+        <div class="bg-white rounded-xl border border-emerald-100 p-3.5 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Tổng đã thu theo tháng</div>
+          <div id="kpiMonthlyTotalPaid" class="mt-1 text-xl font-extrabold text-emerald-700">0đ</div>
+        </div>
+      </div>
+
+      <!-- Monthly Students List -->
+      <div id="monthlyStudentsContainer" class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden"></div>
+
+      <!-- Monthly Payment History -->
+      <div id="monthlyHistoryCard" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100">
+          <h3 class="text-base font-bold text-slate-900">Lịch sử thu học phí theo tháng</h3>
+          <p class="text-xs text-slate-500">Các chu kỳ đã thu được cộng trực tiếp vào Tổng đã thu của lớp</p>
+        </div>
+        <div id="monthlyHistoryContainer" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MATRIX OVERVIEW -->
+    <section id="view-matrix" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Bảng theo dõi điểm danh, nợ cũ & thu tiền</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Chạm ô ngày để đổi: <span class="font-semibold text-emerald-700">✓ Đã đóng</span> → <span class="font-semibold text-amber-600">Nợ</span> → <span class="font-semibold text-slate-400">— Vắng</span> (HS đóng tháng hiển thị <span class="font-semibold text-indigo-700">● Có mặt</span>)</p>
+        </div>
+        <button id="btnExportCsvMatrix" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Xuất file Excel (CSV)</span>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table id="matrixTable" class="w-full text-sm text-left border-collapse">
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: DEBT & HISTORY -->
+    <section id="view-debt" class="hidden space-y-5">
+      <!-- Unpaid Students -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Danh sách học sinh còn nợ (nợ cũ + nợ trong app)</h2>
+            <p class="text-xs text-slate-500">Tự động cộng dồn số buổi nợ ngày cũ và các buổi đi học chưa đóng tiền</p>
+          </div>
+          <button id="btnCopyDebtList" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Sao chép DS nợ</span>
+          </button>
+        </div>
+        <div id="debtListContainer" class="divide-y divide-slate-100"></div>
+      </div>
+
+      <!-- Old Debt Payment History -->
+      <div id="oldDebtHistoryCard" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100">
+          <h2 class="text-base font-bold text-slate-900">Lịch sử đã thu nợ ngày cũ</h2>
+          <p class="text-xs text-slate-500">Các khoản nợ cũ đã thu được cộng trực tiếp vào Tổng đã thu</p>
+        </div>
+        <div id="oldDebtHistoryContainer" class="divide-y divide-slate-100"></div>
+      </div>
+
+      <!-- Monthly Absences Report (Full Dates) -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="calendar-x-2" class="w-4 h-4 text-rose-500"></i>
+              <span>Thống kê số buổi vắng trong tháng</span>
+            </h2>
+            <p class="text-xs text-slate-500">Hiển thị chi tiết số buổi vắng và ngày vắng đầy đủ của từng học sinh</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
+            <select id="absenceMonthSelect"
+              class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            </select>
+            <button id="btnCopyAbsenceReport" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Sao chép DS vắng</span>
+            </button>
+          </div>
+        </div>
+        <div id="monthlyAbsenceContainer" class="divide-y divide-slate-100"></div>
+      </div>
+
+      <!-- Sessions History -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100">
+          <h2 class="text-base font-bold text-slate-900">Lịch sử các buổi học</h2>
+          <p class="text-xs text-slate-500">Tổng hợp số lượng học sinh và số tiền đã thu theo từng ngày</p>
+        </div>
+        <div id="sessionHistoryContainer" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: STUDENTS & SETTINGS -->
+    <section id="view-students" class="hidden space-y-5">
+      <!-- Firebase Sync Settings -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="cloud" class="w-4 h-4 text-emerald-600"></i>
+            <span>Đồng bộ dữ liệu Firebase Realtime Database</span>
+          </h2>
+          <span id="settingsSyncStatusText" class="text-xs font-semibold text-slate-500">Đang kiểm tra kết nối...</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="inputFirebaseUrl" class="block text-xs font-semibold text-slate-600 mb-1">Firebase Database URL</label>
+            <input id="inputFirebaseUrl" type="url" placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="inputFirebaseNode" class="block text-xs font-semibold text-slate-600 mb-1">Nhánh lưu dữ liệu (Node)</label>
+            <input id="inputFirebaseNode" type="text" placeholder="thu_hoc_phi_357_7g"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <input id="toggleAutoSync" type="checkbox" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span>Tự động đồng bộ ngầm (lưu ngay khi thay đổi & cập nhật mỗi 20 giây)</span>
+          </label>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnPullFromFirebase" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+              <span>Tải từ Firebase</span>
+            </button>
+            <button id="btnPushToFirebase" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+              <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+              <span>Đẩy lên Firebase</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Class Settings -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i>
+          <span>Cài đặt lớp học & Học phí</span>
+        </h2>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="sm:col-span-2 lg:col-span-1">
+            <label for="inputClassName" class="block text-xs font-semibold text-slate-600 mb-1">Tên lớp học</label>
+            <input id="inputClassName" type="text"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="inputDefaultFee" class="block text-xs font-semibold text-slate-600 mb-1">Học phí / buổi (VNĐ)</label>
+            <input id="inputDefaultFee" type="number" step="5000" min="0"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="inputMonthlyTarget" class="block text-xs font-semibold text-slate-600 mb-1">Số buổi / tháng</label>
+            <input id="inputMonthlyTarget" type="number" step="1" min="1"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="inputMonthlyFee" class="block text-xs font-semibold text-slate-600 mb-1">Học phí / tháng (VNĐ)</label>
+            <input id="inputMonthlyFee" type="number" step="10000" min="0"
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnExportJson" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Sao lưu dữ liệu (JSON)</span>
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              <span>Khôi phục JSON</span>
+              <input id="inputImportJson" type="file" accept=".json" class="hidden" />
+            </label>
+            <button id="btnResetAllData" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Khôi phục DS gốc</span>
+            </button>
+          </div>
+
+          <button id="btnSaveSettings" type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i>
+            <span>Lưu cài đặt</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Manage Students -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Quản lý danh sách học sinh (<span id="manageStudentCount">31</span>)</h2>
+            <p class="text-xs text-slate-500">Chuyển hình thức đóng (Theo buổi / Theo tháng), sửa tên, số buổi nợ cũ hoặc đánh dấu đã nghỉ</p>
+          </div>
+          <button id="btnOpenAddStudent" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            <span>Thêm học sinh</span>
+          </button>
+        </div>
+        <div id="manageStudentsList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 text-center text-xs text-slate-400">
+    Tự động lưu cục bộ & đồng bộ Firebase Realtime Database • Lớp học thêm (3, 5, 7 : 7G)
+  </footer>
+
+  <!-- Modal Backdrop -->
+  <div id="modalOverlay" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Tiêu đề</h3>
+        <button id="btnCloseModal" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-5 space-y-4"></div>
+      <div id="modalFooter" class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'tuition_app_357_7g_v1';
+      const FB_CONFIG_KEY = 'tuition_app_357_7g_fb_cfg_v1';
+      const DEFAULT_FB_URLS = [
+        'https://biology-pro-83712-default-rtdb.asia-southeast1.firebasedatabase.app',
+        'https://biology-pro-83712-default-rtdb.firebaseio.com'
+      ];
+      const DEFAULT_FB_NODE = 'thu_hoc_phi_357_7g';
+
+      // 7 học sinh đóng theo tháng (12 buổi = đủ tháng): Hồng Hoa, Xuân Huyên, Minh Tuyết, Hải Yến, Trân, Vy, Ngọc
+      const DEFAULT_MONTHLY_IDS = new Set([12, 19, 20, 21, 26, 29, 30]);
+
+      const DEFAULT_STUDENTS = [
+        { id: 1, name: 'Nguyễn Khang', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 2, name: 'Quốc Việt', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 3, name: 'Thành Phát', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 4, name: 'Gia Kỳ', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 5, name: 'Thanh Duy', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 6, name: 'Bảo Hân', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 7, name: 'Bảo Nghi', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 8, name: 'An Hiếu', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 9, name: 'Xuân Hiếu', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 10, name: 'Quốc Khánh', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 11, name: 'Hạ Lam', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 12, name: 'Hồng Hoa', note: 'x • Đóng tháng', active: true, oldDebtSessions: 0, paymentType: 'monthly', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 13, name: 'Trúc Thanh', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 14, name: 'Phước Hưng', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 15, name: 'Phương Chi', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 16, name: 'Lan Anh', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 17, name: 'Phước Lâm', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 18, name: 'Thái Bảo', note: 'x', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 19, name: 'Xuân Huyên', note: 'R', active: true, oldDebtSessions: 0, paymentType: 'monthly', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 20, name: 'Minh Tuyết', note: 'Đóng tháng', active: true, oldDebtSessions: 0, paymentType: 'monthly', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 21, name: 'Hải Yến', note: 'R', active: true, oldDebtSessions: 0, paymentType: 'monthly', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 22, name: 'Vương', note: '+1', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 23, name: 'Lộc', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 24, name: 'Nhân', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 25, name: 'Khải', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 26, name: 'Trân', note: 'R (15/12)', active: true, oldDebtSessions: 0, paymentType: 'monthly', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 27, name: 'Nhựt', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 28, name: 'Phát', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 29, name: 'Vy', note: 'R 15/12', active: true, oldDebtSessions: 0, paymentType: 'monthly', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 30, name: 'Ngọc', note: '12/12 (R)', active: true, oldDebtSessions: 0, paymentType: 'monthly', monthlyCarrySessions: 0, monthlySettledSessions: 0 },
+        { id: 31, name: 'Hoàng Anh', note: '', active: true, oldDebtSessions: 0, paymentType: 'session', monthlyCarrySessions: 0, monthlySettledSessions: 0 }
+      ];
+
+      function getTodayISO() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function formatDateVN(isoDate) {
+        if (!isoDate) return '';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const weekdays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+        const wd = weekdays[d.getDay()] || '';
+        return `${wd}, ${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function formatShortDate(isoDate) {
+        if (!isoDate) return '';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        return `${parts[2]}/${parts[1]}`;
+      }
+
+      function formatFullDateDMY(isoDate) {
+        if (!isoDate) return '';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function formatMonthLabel(monthKey) {
+        if (!monthKey || monthKey.length < 7) return '';
+        const parts = monthKey.split('-');
+        return `Tháng ${Number(parts[1])}/${parts[0]}`;
+      }
+
+      function formatTimeHHMM(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function formatVND(amount) {
+        const num = Number(amount) || 0;
+        return num.toLocaleString('vi-VN') + 'đ';
+      }
+
+      function createDefaultState() {
+        const today = getTodayISO();
+        return {
+          className: 'Học thêm (3, 5, 7 : 7G)',
+          defaultFee: 30000,
+          monthlyTargetSessions: 12,
+          monthlyFee: 360000,
+          nextStudentId: 32,
+          students: DEFAULT_STUDENTS.map(s => ({ ...s })),
+          sessions: [
+            {
+              id: 's_' + Date.now(),
+              date: today,
+              fee: 30000,
+              note: 'Buổi học hôm nay',
+              records: {}
+            }
+          ],
+          oldDebtPayments: [],
+          monthlyPayments: [],
+          currentSessionId: null,
+          updatedAt: Date.now()
+        };
+      }
+
+      function normalizeState(rawState) {
+        const def = createDefaultState();
+        const s = Object.assign({}, def, rawState || {});
+        s.defaultFee = Math.max(0, Number(s.defaultFee) || 30000);
+        s.monthlyTargetSessions = Math.max(1, Math.floor(Number(s.monthlyTargetSessions) || 12));
+        s.monthlyFee = Math.max(0, Number(s.monthlyFee) || (s.defaultFee * s.monthlyTargetSessions));
+
+        if (!Array.isArray(s.students) || s.students.length === 0) {
+          s.students = def.students;
+        } else {
+          s.students = s.students.map((st, i) => {
+            const sid = Number(st.id) || (i + 1);
+            const inferredType = (st.paymentType === 'monthly' || st.paymentType === 'session')
+              ? st.paymentType
+              : (DEFAULT_MONTHLY_IDS.has(sid) ? 'monthly' : 'session');
+            return {
+              id: sid,
+              name: String(st.name || ''),
+              note: String(st.note || ''),
+              active: st.active !== false,
+              oldDebtSessions: Math.max(0, Math.floor(Number(st.oldDebtSessions) || 0)),
+              paymentType: inferredType,
+              monthlyCarrySessions: Math.max(0, Math.floor(Number(st.monthlyCarrySessions) || 0)),
+              monthlySettledSessions: Math.max(0, Math.floor(Number(st.monthlySettledSessions) || 0))
+            };
+          });
+        }
+        if (!Array.isArray(s.sessions) || s.sessions.length === 0) {
+          s.sessions = def.sessions;
+        } else {
+          s.sessions = s.sessions.map(sess => ({
+            id: String(sess.id || ('s_' + Date.now())),
+            date: String(sess.date || getTodayISO()),
+            fee: Math.max(0, Number(sess.fee) || s.defaultFee),
+            note: String(sess.note || ''),
+            records: (sess.records && typeof sess.records === 'object') ? sess.records : {}
+          }));
+        }
+        if (!Array.isArray(s.oldDebtPayments)) s.oldDebtPayments = [];
+        if (!Array.isArray(s.monthlyPayments)) s.monthlyPayments = [];
+        if (!s.currentSessionId || !s.sessions.some(x => x.id === s.currentSessionId)) {
+          s.currentSessionId = s.sessions[s.sessions.length - 1].id;
+        }
+        s.updatedAt = Number(s.updatedAt) || Date.now();
+        return s;
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            return normalizeState(JSON.parse(raw));
+          }
+        } catch (e) {
+          // Ignore storage errors
+        }
+        const def = createDefaultState();
+        def.currentSessionId = def.sessions[0].id;
+        return def;
+      }
+
+      function loadFbConfig() {
+        try {
+          const raw = localStorage.getItem(FB_CONFIG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.url) {
+              return {
+                url: String(parsed.url).replace(/\/+$/, ''),
+                node: String(parsed.node || DEFAULT_FB_NODE).replace(/^\/+|\/+$/g, ''),
+                autoSync: parsed.autoSync !== false
+              };
+            }
+          }
+        } catch (e) {
+          // Ignore
+        }
+        return {
+          url: DEFAULT_FB_URLS[0],
+          node: DEFAULT_FB_NODE,
+          autoSync: true
+        };
+      }
+
+      function saveFbConfig() {
+        try {
+          localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(fbConfig));
+        } catch (e) {
+          // Ignore
+        }
+      }
+
+      let state = loadState();
+      let fbConfig = loadFbConfig();
+      let activeTab = 'collect';
+      let currentFilter = 'all';
+      let searchQuery = '';
+      let hideInactive = false;
+      let selectedAbsenceMonth = null;
+
+      // Firebase Sync Runtime State
+      let lastSyncTime = null;
+      let pushTimer = null;
+      let pollInterval = null;
+      let isSyncBusy = false;
+
+      function getFirebaseEndpoint(baseUrl) {
+        const cleanUrl = String(baseUrl || fbConfig.url).replace(/\/+$/, '');
+        const cleanNode = String(fbConfig.node || DEFAULT_FB_NODE).replace(/^\/+|\/+$/g, '');
+        return `${cleanUrl}/${cleanNode}.json`;
+      }
+
+      function updateSyncUI(status, detailMsg) {
+        const dot = document.getElementById('syncDot');
+        const label = document.getElementById('syncLabel');
+        const settingsTxt = document.getElementById('settingsSyncStatusText');
+        if (!dot || !label) return;
+
+        dot.className = 'w-2 h-2 rounded-full shrink-0';
+        if (status === 'syncing') {
+          dot.classList.add('bg-blue-500', 'animate-pulse');
+          label.textContent = 'Đang đồng bộ...';
+          if (settingsTxt) {
+            settingsTxt.textContent = 'Đang đồng bộ với Firebase...';
+            settingsTxt.className = 'text-xs font-semibold text-blue-600';
+          }
+        } else if (status === 'synced') {
+          dot.classList.add('bg-emerald-500');
+          const tStr = lastSyncTime ? ` (${formatTimeHHMM(lastSyncTime)})` : '';
+          label.textContent = 'Firebase' + tStr;
+          if (settingsTxt) {
+            settingsTxt.textContent = `Đã đồng bộ thành công lúc ${formatTimeHHMM(lastSyncTime)}`;
+            settingsTxt.className = 'text-xs font-semibold text-emerald-700';
+          }
+        } else if (status === 'offline') {
+          dot.classList.add('bg-amber-500');
+          label.textContent = 'Lưu cục bộ';
+          if (settingsTxt) {
+            settingsTxt.textContent = detailMsg || 'Chưa kết nối Firebase (đang lưu cục bộ trên máy)';
+            settingsTxt.className = 'text-xs font-semibold text-amber-700';
+          }
+        } else {
+          dot.classList.add('bg-slate-400');
+          label.textContent = 'Firebase';
+        }
+      }
+
+      async function fetchWithFallback(method, bodyObj) {
+        const candidates = [fbConfig.url];
+        if (fbConfig.url === DEFAULT_FB_URLS[0]) {
+          candidates.push(DEFAULT_FB_URLS[1]);
+        }
+        let lastErr = null;
+        for (const baseUrl of candidates) {
+          try {
+            const opts = {
+              method,
+              headers: { 'Content-Type': 'application/json' }
+            };
+            if (bodyObj !== undefined) {
+              opts.body = JSON.stringify(bodyObj);
+            }
+            const res = await fetch(getFirebaseEndpoint(baseUrl), opts);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            if (baseUrl !== fbConfig.url) {
+              fbConfig.url = baseUrl;
+              saveFbConfig();
+            }
+            return data;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error('Firebase error');
+      }
+
+      async function pushToFirebase(showFeedback = false) {
+        if (isSyncBusy) return;
+        isSyncBusy = true;
+        updateSyncUI('syncing');
+        try {
+          await fetchWithFallback('PUT', state);
+          lastSyncTime = Date.now();
+          updateSyncUI('synced');
+          if (showFeedback) showToast('Đã đẩy dữ liệu lên Firebase!');
+        } catch (err) {
+          updateSyncUI('offline', 'Không thể kết nối Firebase — dữ liệu vẫn an toàn trên máy');
+          if (showFeedback) showToast('Không thể kết nối Firebase. Kiểm tra lại URL hoặc mạng.', 'warning');
+        } finally {
+          isSyncBusy = false;
+        }
+      }
+
+      async function pullFromFirebase(forceApply = false, showFeedback = false) {
+        if (isSyncBusy) return;
+        isSyncBusy = true;
+        updateSyncUI('syncing');
+        try {
+          const remote = await fetchWithFallback('GET');
+          lastSyncTime = Date.now();
+          if (remote && typeof remote === 'object' && Array.isArray(remote.students)) {
+            const remoteNorm = normalizeState(remote);
+            if (forceApply || remoteNorm.updatedAt > state.updatedAt) {
+              state = remoteNorm;
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              } catch (e) { /* ignore */ }
+              renderAll();
+              if (showFeedback) showToast('Đã tải dữ liệu mới nhất từ Firebase!');
+            } else if (showFeedback) {
+              showToast('Dữ liệu trên máy đang là bản mới nhất.');
+            }
+          } else if (forceApply) {
+            if (showFeedback) showToast('Chưa có dữ liệu trên nhánh Firebase này.', 'warning');
+          } else {
+            isSyncBusy = false;
+            if (fbConfig.autoSync) {
+              await pushToFirebase(false);
+            } else {
+              updateSyncUI('synced');
+            }
+            return;
+          }
+          updateSyncUI('synced');
+        } catch (err) {
+          updateSyncUI('offline', 'Chưa kết nối Firebase — đang dùng dữ liệu lưu cục bộ');
+          if (showFeedback) showToast('Không thể tải từ Firebase. Kiểm tra lại URL hoặc quyền truy cập.', 'warning');
+        } finally {
+          isSyncBusy = false;
+        }
+      }
+
+      function scheduleAutoPush() {
+        if (!fbConfig.autoSync) return;
+        if (pushTimer) clearTimeout(pushTimer);
+        pushTimer = setTimeout(() => {
+          pushToFirebase(false);
+        }, 800);
+      }
+
+      function startAutoPoll() {
+        if (pollInterval) clearInterval(pollInterval);
+        pollInterval = setInterval(() => {
+          if (fbConfig.autoSync && !isSyncBusy) {
+            pullFromFirebase(false, false);
+          }
+        }, 20000);
+      }
+
+      function saveState() {
+        state.updatedAt = Date.now();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage errors
+        }
+        scheduleAutoPush();
+      }
+
+      // Helpers
+      function getCurrentSession() {
+        return state.sessions.find(s => s.id === state.currentSessionId) || state.sessions[0];
+      }
+
+      function getActiveMonthKey() {
+        const sess = getCurrentSession();
+        if (sess && sess.date && sess.date.length >= 7) return sess.date.slice(0, 7);
+        return getTodayISO().slice(0, 7);
+      }
+
+      function getAvailableMonths() {
+        const set = new Set();
+        state.sessions.forEach(s => {
+          if (s.date && s.date.length >= 7) set.add(s.date.slice(0, 7));
+        });
+        if (set.size === 0) set.add(getTodayISO().slice(0, 7));
+        return Array.from(set).sort((a, b) => b.localeCompare(a));
+      }
+
+      function getStudentMonthlyAbsences(studentId, monthKey) {
+        const mk = monthKey || getActiveMonthKey();
+        const monthSessions = state.sessions
+          .filter(s => s.date && s.date.startsWith(mk) && s.records && Object.keys(s.records).length > 0)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const absentDates = [];
+        for (const sess of monthSessions) {
+          const rec = sess.records[studentId];
+          if (rec !== 'paid' && rec !== 'unpaid' && rec !== 'monthly_present') {
+            absentDates.push(sess.date);
+          }
+        }
+        return {
+          monthKey: mk,
+          totalHeldSessions: monthSessions.length,
+          count: absentDates.length,
+          dates: absentDates
+        };
+      }
+
+      function getStudentDebtInfo(studentId) {
+        const st = state.students.find(x => x.id === studentId);
+        const oldSessions = st ? Math.max(0, Math.floor(Number(st.oldDebtSessions) || 0)) : 0;
+        const oldDebtAmount = oldSessions * state.defaultFee;
+
+        let newDebtAmount = 0;
+        const unpaidSessions = [];
+        for (const sess of state.sessions) {
+          if (sess.records && sess.records[studentId] === 'unpaid') {
+            newDebtAmount += Number(sess.fee) || state.defaultFee;
+            unpaidSessions.push(sess);
+          }
+        }
+        return {
+          oldSessions,
+          oldDebtAmount,
+          newDebtAmount,
+          unpaidSessions,
+          totalDebtSessions: oldSessions + unpaidSessions.length,
+          debtAmount: oldDebtAmount + newDebtAmount
+        };
+      }
+
+      function getMonthlyInfo(student) {
+        const target = state.monthlyTargetSessions || 12;
+        const attendedDates = [];
+        for (const sess of [...state.sessions].sort((a, b) => a.date.localeCompare(b.date))) {
+          if (sess.records && sess.records[student.id] === 'monthly_present') {
+            attendedDates.push(sess.date);
+          }
+        }
+        const carry = Math.max(0, Math.floor(Number(student.monthlyCarrySessions) || 0));
+        const settled = Math.max(0, Math.floor(Number(student.monthlySettledSessions) || 0));
+        const totalAttended = carry + attendedDates.length;
+        const currentCycleSessions = Math.max(0, totalAttended - settled);
+        const paidMonths = (state.monthlyPayments || []).filter(p => p.studentId === student.id);
+        const paidTotalAmount = paidMonths.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const isDue = currentCycleSessions >= target;
+        const pct = Math.min(100, Math.round((currentCycleSessions / target) * 100));
+
+        return {
+          target,
+          carry,
+          settled,
+          appAttendedCount: attendedDates.length,
+          attendedDates,
+          currentCycleSessions,
+          paidMonthsCount: paidMonths.length,
+          paidTotalAmount,
+          isDue,
+          pct
+        };
+      }
+
+      function getStudentPaidCount(studentId) {
+        let count = 0;
+        for (const sess of state.sessions) {
+          if (sess.records && sess.records[studentId] === 'paid') {
+            count++;
+          }
+        }
+        return count;
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const el = document.createElement('div');
+        const colorClass = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'warning'
+            ? 'bg-amber-600 text-white'
+            : 'bg-slate-900 text-white';
+        el.className = `${colorClass} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0`;
+        el.textContent = message;
+        container.appendChild(el);
+        requestAnimationFrame(() => {
+          el.classList.remove('translate-y-2', 'opacity-0');
+        });
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 2500);
+      }
+
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('Đã sao chép vào bộ nhớ tạm!');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Đã sao chép vào bộ nhớ tạm!');
+        } catch (e) {
+          showToast('Không thể sao chép tự động.', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function openModal({ title, bodyHtml, footerHtml }) {
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalBody').innerHTML = bodyHtml;
+        document.getElementById('modalFooter').innerHTML = footerHtml;
+        document.getElementById('modalOverlay').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeModal() {
+        document.getElementById('modalOverlay').classList.add('hidden');
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Render KPIs & Header
+      function renderHeaderAndKpis() {
+        document.getElementById('headerClassTitle').textContent = state.className;
+        document.getElementById('headerFeeBadge').textContent = `${formatVND(state.defaultFee)} / buổi`;
+        document.getElementById('headerMonthlyBadge').textContent = `${state.monthlyTargetSessions} buổi / tháng`;
+
+        const sess = getCurrentSession();
+        let sessPaidCount = 0;
+        let sessCollected = 0;
+        let sessDebtCount = 0;
+        let sessDebt = 0;
+        let sessMonthlyPresent = 0;
+
+        if (sess) {
+          const fee = Number(sess.fee) || state.defaultFee;
+          for (const st of state.students) {
+            const status = sess.records[st.id] || 'absent';
+            if (status === 'paid') {
+              sessPaidCount++;
+              sessCollected += fee;
+            } else if (status === 'unpaid') {
+              sessDebtCount++;
+              sessDebt += fee;
+            } else if (status === 'monthly_present') {
+              sessMonthlyPresent++;
+            }
+          }
+        }
+
+        let totalCollected = 0;
+        for (const s of state.sessions) {
+          const f = Number(s.fee) || state.defaultFee;
+          for (const st of state.students) {
+            if (s.records[st.id] === 'paid') totalCollected += f;
+          }
+        }
+        for (const p of (state.oldDebtPayments || [])) {
+          totalCollected += Number(p.amount) || 0;
+        }
+        for (const mp of (state.monthlyPayments || [])) {
+          totalCollected += Number(mp.amount) || 0;
+        }
+
+        let totalDebt = 0;
+        let totalDebtSessionsCount = 0;
+        let debtorsCount = 0;
+        let monthlyDueCount = 0;
+
+        for (const st of state.students) {
+          const info = getStudentDebtInfo(st.id);
+          if (info.debtAmount > 0) {
+            totalDebt += info.debtAmount;
+            totalDebtSessionsCount += info.totalDebtSessions;
+            debtorsCount++;
+          }
+          if (st.paymentType === 'monthly' && st.active) {
+            const mInfo = getMonthlyInfo(st);
+            if (mInfo.isDue) monthlyDueCount++;
+          }
+        }
+
+        document.getElementById('kpiSessionCollected').textContent = formatVND(sessCollected);
+        document.getElementById('kpiSessionPaidCount').textContent =
+          `${sessPaidCount} HS đóng buổi` + (sessMonthlyPresent > 0 ? ` • ${sessMonthlyPresent} HS tháng` : '');
+        document.getElementById('kpiSessionDebt').textContent = formatVND(sessDebt);
+        document.getElementById('kpiSessionDebtCount').textContent = `${sessDebtCount} học sinh chưa đóng`;
+        document.getElementById('kpiTotalCollected').textContent = formatVND(totalCollected);
+        document.getElementById('kpiTotalSessions').textContent = `${state.sessions.length} buổi học`;
+        document.getElementById('kpiTotalDebt').textContent = formatVND(totalDebt);
+        document.getElementById('kpiTotalDebtStudents').textContent = `${debtorsCount} HS • ${totalDebtSessionsCount} buổi nợ`;
+
+        const debtBadge = document.getElementById('debtTabBadge');
+        if (debtorsCount > 0) {
+          debtBadge.textContent = String(debtorsCount);
+          debtBadge.classList.remove('hidden');
+        } else {
+          debtBadge.classList.add('hidden');
+        }
+
+        const monthlyBadge = document.getElementById('monthlyTabBadge');
+        if (monthlyDueCount > 0) {
+          monthlyBadge.textContent = String(monthlyDueCount);
+          monthlyBadge.classList.remove('hidden');
+        } else {
+          monthlyBadge.classList.add('hidden');
+        }
+      }
+
+      // Render Tabs
+      function renderTabs() {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isCurrent = btn.dataset.tab === activeTab;
+          btn.classList.toggle('border-emerald-600', isCurrent);
+          btn.classList.toggle('text-emerald-700', isCurrent);
+          btn.classList.toggle('border-transparent', !isCurrent);
+          btn.classList.toggle('text-slate-500', !isCurrent);
+          btn.classList.toggle('hover:text-slate-800', !isCurrent);
+        });
+
+        ['collect', 'monthly', 'matrix', 'debt', 'students'].forEach(t => {
+          const el = document.getElementById('view-' + t);
+          if (el) el.classList.toggle('hidden', t !== activeTab);
+        });
+      }
+
+      // Render Filter Chips
+      function renderFilterChips() {
+        document.querySelectorAll('.filter-chip').forEach(btn => {
+          const active = btn.dataset.filter === currentFilter;
+          btn.classList.toggle('bg-slate-900', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('bg-slate-100', !active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('hover:bg-slate-200', !active);
+        });
+      }
+
+      // Render Session Select
+      function renderSessionSelect() {
+        const sorted = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date));
+        ['sessionSelect', 'monthlySessionSelect'].forEach(selId => {
+          const select = document.getElementById(selId);
+          if (!select) return;
+          select.innerHTML = '';
+          for (const s of sorted) {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            const noteStr = s.note ? ` — ${s.note}` : '';
+            opt.textContent = selId === 'monthlySessionSelect'
+              ? `${formatDateVN(s.date)}${noteStr}`
+              : `${formatDateVN(s.date)} (${formatVND(s.fee)})${noteStr}`;
+            if (s.id === state.currentSessionId) opt.selected = true;
+            select.appendChild(opt);
+          }
+        });
+      }
+
+      // Render Collect List (Tab 1)
+      function renderCollectList() {
+        const container = document.getElementById('collectListContainer');
+        const sess = getCurrentSession();
+        if (!sess) {
+          container.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">Chưa có buổi học nào. Hãy bấm "Tạo buổi" để bắt đầu.</div>';
+          return;
+        }
+
+        const fee = Number(sess.fee) || state.defaultFee;
+        const q = searchQuery.trim().toLowerCase();
+
+        const filtered = state.students.filter((st, idx) => {
+          if (st.paymentType === 'monthly') return false;
+          if (hideInactive && !st.active) return false;
+          const status = sess.records[st.id] || 'absent';
+          const debtInfo = getStudentDebtInfo(st.id);
+
+          if (currentFilter === 'has-debt') {
+            if (debtInfo.debtAmount === 0) return false;
+          } else if (currentFilter === 'paid') {
+            if (status !== 'paid') return false;
+          } else if (currentFilter !== 'all' && status !== currentFilter) {
+            return false;
+          }
+
+          if (q) {
+            const matchName = st.name.toLowerCase().includes(q);
+            const matchIdx = String(idx + 1).includes(q);
+            const matchNote = (st.note || '').toLowerCase().includes(q);
+            if (!matchName && !matchIdx && !matchNote) return false;
+          }
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">Không tìm thấy học sinh phù hợp với bộ lọc hiện tại.</div>';
+          return;
+        }
+
+        const feeShort = (fee % 1000 === 0) ? (fee / 1000) + 'k' : formatVND(fee);
+
+        const activeMonth = getActiveMonthKey();
+        container.innerHTML = filtered.map(st => {
+          const stIndex = state.students.findIndex(x => x.id === st.id) + 1;
+          const status = sess.records[st.id] || 'absent';
+          const isMonthly = st.paymentType === 'monthly';
+          const debtInfo = getStudentDebtInfo(st.id);
+          const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
+          const mInfo = isMonthly ? getMonthlyInfo(st) : null;
+
+          const rowBg = !st.active
+            ? 'bg-slate-50/80 opacity-70'
+            : status === 'paid'
+              ? 'bg-emerald-50/40'
+              : status === 'monthly_present'
+                ? 'bg-indigo-50/40'
+                : status === 'unpaid'
+                  ? 'bg-amber-50/50'
+                  : 'bg-white';
+
+          if (isMonthly) {
+            return `
+              <div class="p-3 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 ${rowBg} transition">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+                    ${stIndex}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-semibold text-sm sm:text-base text-slate-900 truncate ${!st.active ? 'line-through text-slate-500' : ''}">${escapeHtml(st.name)}</span>
+                      <span class="px-2 py-0.5 text-[11px] font-bold rounded-full ${mInfo.isDue ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'}">
+                        Tháng: ${mInfo.currentCycleSessions}/${mInfo.target} buổi${mInfo.isDue ? ' • Đủ tháng!' : ''}
+                      </span>
+                      ${!st.active ? '<span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-slate-200 text-slate-600">Đã nghỉ</span>' : ''}
+                      ${st.note ? `<span class="px-1.5 py-0.5 text-[11px] font-medium rounded bg-slate-100 text-slate-600">${escapeHtml(st.note)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-2 shrink-0 pl-10 lg:pl-0">
+                  ${mInfo.isDue ? `
+                    <button type="button" data-action="pay-monthly" data-student-id="${st.id}"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition">
+                      <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+                      <span>Thu tháng</span>
+                    </button>
+                  ` : ''}
+
+                  <div class="flex items-center gap-1.5 flex-1 sm:flex-none">
+                    <button type="button" data-action="set-status" data-student-id="${st.id}" data-status="monthly_present"
+                      class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        status === 'monthly_present'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-400 hover:text-indigo-700'
+                      }">
+                      <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                      <span>Có mặt (+1 buổi)</span>
+                    </button>
+
+                    <button type="button" data-action="set-status" data-student-id="${st.id}" data-status="absent"
+                      class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        status === 'absent'
+                          ? 'bg-slate-700 text-white border-slate-700'
+                          : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+                      }">
+                      <span>Vắng</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="p-3 sm:px-4 sm:py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 ${rowBg} transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0">
+                  ${stIndex}
+                </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-sm sm:text-base text-slate-900 truncate ${!st.active ? 'line-through text-slate-500' : ''}">${escapeHtml(st.name)}</span>
+                    ${!st.active ? '<span class="px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-slate-200 text-slate-600">Đã nghỉ</span>' : ''}
+                    ${st.note ? `<span class="px-1.5 py-0.5 text-[11px] font-medium rounded bg-slate-100 text-slate-600">${escapeHtml(st.note)}</span>` : ''}
+                    ${debtInfo.debtAmount > 0 ? `
+                      <button type="button" data-action="quick-settle" data-student-id="${st.id}"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 text-rose-700 hover:bg-rose-200 transition"
+                        title="Bấm để xem chi tiết và thu nợ">
+                        <span>Tổng nợ ${formatVND(debtInfo.debtAmount)} (${debtInfo.totalDebtSessions} buổi)</span>
+                      </button>
+                    ` : ''}
+                  </div>
+                  ${absInfo.count > 0 ? `
+                    <div class="mt-0.5 text-[11px] text-slate-500">
+                      <span class="font-semibold text-rose-600">Vắng ${formatMonthLabel(activeMonth)}: ${absInfo.count} buổi</span>
+                      <span>(${absInfo.dates.map(formatFullDateDMY).join(', ')})</span>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-2 shrink-0 pl-10 lg:pl-0">
+                <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border ${debtInfo.oldSessions > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}">
+                  <span class="text-[11px] font-semibold ${debtInfo.oldSessions > 0 ? 'text-rose-700' : 'text-slate-500'} mr-0.5">Nợ cũ:</span>
+                  <button type="button" data-action="dec-old-debt" data-student-id="${st.id}" title="Giảm 1 buổi nợ cũ"
+                    class="w-6 h-6 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center disabled:opacity-40"
+                    ${debtInfo.oldSessions <= 0 ? 'disabled' : ''}>−</button>
+                  <span class="min-w-[24px] text-center text-xs font-extrabold ${debtInfo.oldSessions > 0 ? 'text-rose-700' : 'text-slate-500'}">${debtInfo.oldSessions}</span>
+                  <button type="button" data-action="inc-old-debt" data-student-id="${st.id}" title="Thêm 1 buổi nợ ngày cũ"
+                    class="w-6 h-6 rounded bg-white border border-slate-200 text-slate-700 hover:bg-rose-100 hover:text-rose-700 font-bold text-xs flex items-center justify-center">+</button>
+                </div>
+
+                <div class="flex items-center gap-1.5 flex-1 sm:flex-none">
+                  <button type="button" data-action="set-status" data-student-id="${st.id}" data-status="paid"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                      status === 'paid'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-400 hover:text-emerald-700'
+                    }">
+                    <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                    <span>Đã đóng (${feeShort})</span>
+                  </button>
+
+                  <button type="button" data-action="set-status" data-student-id="${st.id}" data-status="unpaid"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                      status === 'unpaid'
+                        ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-amber-400 hover:text-amber-700'
+                    }">
+                    <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                    <span>Nợ</span>
+                  </button>
+
+                  <button type="button" data-action="set-status" data-student-id="${st.id}" data-status="absent"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                      status === 'absent'
+                        ? 'bg-slate-700 text-white border-slate-700'
+                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+                    }">
+                    <span>Vắng</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Render Monthly Tab (Tab 2)
+      function renderMonthlyTab() {
+        const monthlyStudents = state.students.filter(st => st.paymentType === 'monthly');
+        const target = state.monthlyTargetSessions || 12;
+        const mFee = state.monthlyFee || (state.defaultFee * target);
+
+        document.getElementById('monthlyTargetLabel').textContent = String(target);
+        document.getElementById('monthlyTargetLabel2').textContent = String(target);
+        document.getElementById('monthlyFeeLabel').textContent = `${formatVND(mFee)} / tháng`;
+
+        let dueCount = 0;
+        const totalMonthlyPaid = (state.monthlyPayments || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+        monthlyStudents.forEach(st => {
+          if (st.active && getMonthlyInfo(st).isDue) dueCount++;
+        });
+
+        document.getElementById('kpiMonthlyStudentsCount').textContent = `${monthlyStudents.length} HS`;
+        document.getElementById('kpiMonthlyDueCount').textContent = `${dueCount} HS`;
+        document.getElementById('kpiMonthlyTotalPaid').textContent = formatVND(totalMonthlyPaid);
+
+        const container = document.getElementById('monthlyStudentsContainer');
+        if (monthlyStudents.length === 0) {
+          container.innerHTML = '<div class="p-8 text-center text-sm text-slate-500">Chưa có học sinh nào ở nhóm đóng theo tháng. Bạn có thể chuyển học sinh sang "Đóng tháng" trong tab Danh sách & Cài đặt.</div>';
+        } else {
+          const curSess = getCurrentSession();
+          const activeMonth = getActiveMonthKey();
+          container.innerHTML = monthlyStudents.map(st => {
+            const stIndex = state.students.findIndex(x => x.id === st.id) + 1;
+            const info = getMonthlyInfo(st);
+            const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
+            const barColor = info.isDue ? 'bg-amber-500' : 'bg-indigo-600';
+            const sessStatus = (curSess && curSess.records[st.id]) || 'absent';
+
+            return `
+              <div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${info.isDue ? 'bg-amber-50/40' : (sessStatus === 'monthly_present' ? 'bg-indigo-50/30' : 'bg-white')}">
+                <div class="flex-1 min-w-0 space-y-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">${stIndex}</span>
+                    <span class="font-bold text-slate-900 ${!st.active ? 'line-through text-slate-400' : ''}">${escapeHtml(st.name)}</span>
+                    ${st.note ? `<span class="px-1.5 py-0.5 text-[11px] font-medium rounded bg-slate-100 text-slate-600">${escapeHtml(st.note)}</span>` : ''}
+                    ${info.isDue ? '<span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">Đủ 12 buổi — Cần thu tháng</span>' : ''}
+                    ${info.paidMonthsCount > 0 ? `<span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-100 text-emerald-700">Đã đóng ${info.paidMonthsCount} tháng</span>` : ''}
+                  </div>
+
+                  <div class="pl-9 space-y-1.5">
+                    <div class="flex items-center justify-between text-xs">
+                      <span class="font-semibold ${info.isDue ? 'text-amber-700' : 'text-indigo-700'}">
+                        Tiến độ chu kỳ: <strong>${info.currentCycleSessions} / ${info.target} buổi</strong>
+                        ${info.currentCycleSessions > info.target ? ` (dư ${info.currentCycleSessions - info.target} buổi)` : ''}
+                      </span>
+                      <span class="text-slate-400">${info.pct}%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                      <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${info.pct}%"></div>
+                    </div>
+                    <div class="text-[11px] text-slate-500">
+                      ${info.carry > 0 ? `Buổi cũ/cộng thêm: <strong>${info.carry}</strong> • ` : ''}
+                      Điểm danh trong app: <strong>${info.appAttendedCount} buổi</strong>${info.attendedDates.length > 0 ? ` (${info.attendedDates.slice(-6).map(formatFullDateDMY).join(', ')})` : ''}
+                    </div>
+                    <div class="text-[11px] ${absInfo.count > 0 ? 'text-rose-600' : 'text-slate-400'}">
+                      ${absInfo.count > 0
+                        ? `<strong>Vắng ${formatMonthLabel(activeMonth)}: ${absInfo.count} buổi</strong> — ${absInfo.dates.map(formatFullDateDMY).join(', ')}`
+                        : `Vắng ${formatMonthLabel(activeMonth)}: 0 buổi`}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0 pl-9 lg:pl-0">
+                  <div class="flex items-center gap-1">
+                    <button type="button" data-action="set-monthly-status" data-student-id="${st.id}" data-status="monthly_present"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        sessStatus === 'monthly_present'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-400 hover:text-indigo-700'
+                      }">
+                      <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                      <span>Có mặt (+1)</span>
+                    </button>
+                    <button type="button" data-action="set-monthly-status" data-student-id="${st.id}" data-status="absent"
+                      class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        sessStatus !== 'monthly_present'
+                          ? 'bg-slate-700 text-white border-slate-700'
+                          : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+                      }">
+                      <span>Vắng</span>
+                    </button>
+                  </div>
+
+                  <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border bg-slate-50 border-slate-200">
+                    <span class="text-[11px] font-semibold text-slate-600 mr-0.5">Buổi cũ:</span>
+                    <button type="button" data-action="dec-monthly-carry" data-student-id="${st.id}" title="Giảm 1 buổi đã học cũ"
+                      class="w-6 h-6 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold text-xs flex items-center justify-center disabled:opacity-40"
+                      ${info.carry <= 0 ? 'disabled' : ''}>−</button>
+                    <span class="min-w-[22px] text-center text-xs font-extrabold text-indigo-700">${info.carry}</span>
+                    <button type="button" data-action="inc-monthly-carry" data-student-id="${st.id}" title="Cộng 1 buổi đã học từ sổ giấy"
+                      class="w-6 h-6 rounded bg-white border border-slate-200 text-slate-700 hover:bg-indigo-100 hover:text-indigo-700 font-bold text-xs flex items-center justify-center">+</button>
+                  </div>
+
+                  <button type="button" data-action="pay-monthly" data-student-id="${st.id}"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xs transition ${
+                      info.isDue
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    }">
+                    <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+                    <span>Thu tháng (${formatVND(mFee)})</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Monthly Payment History
+        const histCard = document.getElementById('monthlyHistoryCard');
+        const histContainer = document.getElementById('monthlyHistoryContainer');
+        const mPayments = [...(state.monthlyPayments || [])].reverse();
+        if (mPayments.length > 0) {
+          histCard.classList.remove('hidden');
+          histContainer.innerHTML = mPayments.map(p => `
+            <div class="p-3.5 sm:px-4 flex items-center justify-between gap-3 text-sm hover:bg-slate-50/70">
+              <div>
+                <span class="font-semibold text-slate-900">${escapeHtml(p.studentName)}</span>
+                <span class="text-xs text-slate-500 ml-2">đóng tháng (${p.sessionsDeducted || target} buổi) • ${formatDateVN(p.date)}${p.note ? ' • ' + escapeHtml(p.note) : ''}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold text-emerald-700 text-xs sm:text-sm">+${formatVND(p.amount)}</span>
+                <button type="button" data-action="undo-monthly-payment" data-payment-id="${p.id}" title="Hoàn tác khoản thu này"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          histCard.classList.add('hidden');
+        }
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Render Matrix (Tab 3)
+      function renderMatrix() {
+        const table = document.getElementById('matrixTable');
+        const sessionsAsc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
+
+        let headHtml = `
+          <thead class="bg-slate-50 text-xs text-slate-600 border-b border-slate-200">
+            <tr>
+              <th class="sticky-col bg-slate-50 px-2.5 py-3 text-center w-11 border-r border-slate-200">STT</th>
+              <th class="sticky-col-2 bg-slate-50 px-3 py-3 min-w-[155px] border-r border-slate-200">Họ tên</th>
+              <th class="px-2 py-2.5 text-center min-w-[92px] bg-rose-50/60 text-rose-800 border-r border-slate-200">Nợ cũ / Buổi cũ</th>
+              ${sessionsAsc.map(s => `
+                <th class="px-2 py-2.5 text-center min-w-[68px] border-r border-slate-100">
+                  <div class="font-bold text-slate-800">${formatShortDate(s.date)}</div>
+                  <div class="text-[10px] font-normal text-slate-400">${(s.fee / 1000)}k</div>
+                </th>
+              `).join('')}
+              <th class="px-3 py-3 text-left min-w-[145px] bg-slate-50 text-slate-700 border-r border-slate-200">Vắng ${formatMonthLabel(getActiveMonthKey())}</th>
+              <th class="px-3 py-3 text-right min-w-[95px] bg-emerald-50/60 text-emerald-800">Đã đóng</th>
+              <th class="px-3 py-3 text-right min-w-[95px] bg-rose-50/60 text-rose-800">Nợ / Tiến độ</th>
+            </tr>
+          </thead>
+        `;
+
+        const activeMonth = getActiveMonthKey();
+        let bodyHtml = '<tbody class="divide-y divide-slate-100">';
+        state.students.forEach((st, idx) => {
+          const isMonthly = st.paymentType === 'monthly';
+          const debtInfo = getStudentDebtInfo(st.id);
+          const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
+          const mInfo = isMonthly ? getMonthlyInfo(st) : null;
+          let paidAmount = 0;
+          sessionsAsc.forEach(s => {
+            if (s.records[st.id] === 'paid') paidAmount += Number(s.fee) || state.defaultFee;
+          });
+          if (isMonthly) paidAmount += mInfo.paidTotalAmount;
+
+          bodyHtml += `
+            <tr class="hover:bg-slate-50/70 ${!st.active ? 'opacity-60' : ''}">
+              <td class="sticky-col bg-white px-2.5 py-2 text-center text-xs font-semibold ${isMonthly ? 'text-indigo-700' : 'text-slate-500'} border-r border-slate-200">${idx + 1}</td>
+              <td class="sticky-col-2 bg-white px-3 py-2 font-medium text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                ${escapeHtml(st.name)}
+                ${isMonthly ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-700">Tháng</span>' : ''}
+              </td>
+              <td class="px-1.5 py-1.5 text-center border-r border-slate-200 ${isMonthly ? (mInfo.carry > 0 ? 'bg-indigo-50/50' : '') : (debtInfo.oldSessions > 0 ? 'bg-rose-50/50' : '')}">
+                ${isMonthly ? `
+                  <div class="inline-flex items-center gap-1" title="Số buổi đã học cũ của chu kỳ tháng">
+                    <button type="button" data-action="dec-monthly-carry" data-student-id="${st.id}"
+                      class="w-5 h-5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-xs font-bold leading-none disabled:opacity-30"
+                      ${mInfo.carry <= 0 ? 'disabled' : ''}>−</button>
+                    <span class="min-w-[18px] text-xs font-bold ${mInfo.carry > 0 ? 'text-indigo-700' : 'text-slate-400'}">${mInfo.carry}</span>
+                    <button type="button" data-action="inc-monthly-carry" data-student-id="${st.id}"
+                      class="w-5 h-5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-indigo-100 hover:text-indigo-700 text-xs font-bold leading-none">+</button>
+                  </div>
+                ` : `
+                  <div class="inline-flex items-center gap-1" title="Số buổi nợ ngày cũ">
+                    <button type="button" data-action="dec-old-debt" data-student-id="${st.id}"
+                      class="w-5 h-5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-xs font-bold leading-none disabled:opacity-30"
+                      ${debtInfo.oldSessions <= 0 ? 'disabled' : ''}>−</button>
+                    <span class="min-w-[18px] text-xs font-bold ${debtInfo.oldSessions > 0 ? 'text-rose-700' : 'text-slate-400'}">${debtInfo.oldSessions}</span>
+                    <button type="button" data-action="inc-old-debt" data-student-id="${st.id}"
+                      class="w-5 h-5 rounded border border-slate-200 bg-white text-slate-600 hover:bg-rose-100 hover:text-rose-700 text-xs font-bold leading-none">+</button>
+                  </div>
+                `}
+              </td>
+              ${sessionsAsc.map(s => {
+                const status = s.records[st.id] || 'absent';
+                let cellClass = 'text-slate-300 hover:bg-slate-100';
+                let symbol = '—';
+                if (status === 'paid') {
+                  cellClass = 'bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100';
+                  symbol = '✓';
+                } else if (status === 'unpaid') {
+                  cellClass = 'bg-amber-50 text-amber-700 font-bold hover:bg-amber-100';
+                  symbol = 'Nợ';
+                } else if (status === 'monthly_present') {
+                  cellClass = 'bg-indigo-50 text-indigo-700 font-bold hover:bg-indigo-100';
+                  symbol = '●';
+                }
+                return `
+                  <td class="p-0 text-center border-r border-slate-100">
+                    <button type="button" data-action="cycle-cell" data-session-id="${s.id}" data-student-id="${st.id}"
+                      class="w-full h-9 text-xs transition ${cellClass}">
+                      ${symbol}
+                    </button>
+                  </td>
+                `;
+              }).join('')}
+              <td class="px-3 py-2 text-left text-xs border-r border-slate-100 whitespace-nowrap">
+                ${absInfo.count > 0
+                  ? `<span class="font-bold text-rose-600">${absInfo.count} buổi</span> <span class="text-[11px] text-slate-500">(${absInfo.dates.map(formatFullDateDMY).join(', ')})</span>`
+                  : '<span class="text-slate-400">0 buổi</span>'}
+              </td>
+              <td class="px-3 py-2 text-right text-xs font-semibold text-emerald-700 bg-emerald-50/30 whitespace-nowrap">
+                ${paidAmount > 0 ? formatVND(paidAmount) : '0đ'}
+              </td>
+              <td class="px-3 py-2 text-right text-xs font-bold whitespace-nowrap ${
+                isMonthly
+                  ? (mInfo.isDue ? 'text-amber-700 bg-amber-50/60' : 'text-indigo-700 bg-indigo-50/30')
+                  : (debtInfo.debtAmount > 0 ? 'text-rose-600 bg-rose-50/40' : 'text-slate-400')
+              }">
+                ${isMonthly ? `${mInfo.currentCycleSessions}/${mInfo.target} buổi` : (debtInfo.debtAmount > 0 ? formatVND(debtInfo.debtAmount) : '0đ')}
+              </td>
+            </tr>
+          `;
+        });
+        bodyHtml += '</tbody>';
+
+        let grandPaid = 0;
+        let grandDebt = 0;
+        let totalOldSessions = 0;
+        state.students.forEach(st => {
+          if (st.paymentType !== 'monthly') {
+            const info = getStudentDebtInfo(st.id);
+            totalOldSessions += info.oldSessions;
+            grandDebt += info.debtAmount;
+          }
+        });
+        (state.monthlyPayments || []).forEach(p => { grandPaid += Number(p.amount) || 0; });
+
+        const colTotals = sessionsAsc.map(s => {
+          let sum = 0;
+          const fee = Number(s.fee) || state.defaultFee;
+          state.students.forEach(st => {
+            if (s.records[st.id] === 'paid') {
+              sum += fee;
+              grandPaid += fee;
+            }
+          });
+          return sum;
+        });
+
+        let footHtml = `
+          <tfoot class="bg-slate-100 border-t-2 border-slate-200 font-bold text-xs">
+            <tr>
+              <td class="sticky-col bg-slate-100 px-2.5 py-2.5 border-r border-slate-200"></td>
+              <td class="sticky-col-2 bg-slate-100 px-3 py-2.5 text-slate-800 border-r border-slate-200">Tổng cộng</td>
+              <td class="px-2 py-2.5 text-center text-rose-700 border-r border-slate-200 whitespace-nowrap">${totalOldSessions} nợ cũ</td>
+              ${colTotals.map(sum => `
+                <td class="px-2 py-2.5 text-center text-emerald-700 border-r border-slate-200 whitespace-nowrap">
+                  ${sum > 0 ? (sum / 1000) + 'k' : '0'}
+                </td>
+              `).join('')}
+              <td class="px-3 py-2.5 border-r border-slate-200"></td>
+              <td class="px-3 py-2.5 text-right text-emerald-800 whitespace-nowrap">${formatVND(grandPaid)}</td>
+              <td class="px-3 py-2.5 text-right text-rose-700 whitespace-nowrap">${formatVND(grandDebt)}</td>
+            </tr>
+          </tfoot>
+        `;
+
+        table.innerHTML = headHtml + bodyHtml + footHtml;
+      }
+
+      // Render Debt & History (Tab 4)
+      function renderDebtAndHistory() {
+        const debtContainer = document.getElementById('debtListContainer');
+        const debtors = state.students
+          .map(st => ({ student: st, ...getStudentDebtInfo(st.id) }))
+          .filter(item => item.debtAmount > 0)
+          .sort((a, b) => b.debtAmount - a.debtAmount);
+
+        if (debtors.length === 0) {
+          debtContainer.innerHTML = `
+            <div class="p-8 text-center space-y-1">
+              <div class="text-emerald-600 font-semibold text-sm">Tuyệt vời! Không có học sinh nào còn nợ học phí theo buổi.</div>
+              <div class="text-xs text-slate-400">Học sinh có số buổi nợ cũ hoặc được đánh dấu "Nợ" sẽ tự động xuất hiện tại đây.</div>
+            </div>
+          `;
+        } else {
+          debtContainer.innerHTML = debtors.map(d => {
+            const parts = [];
+            if (d.oldSessions > 0) {
+              parts.push(`<span class="font-semibold text-rose-700">Nợ cũ: ${d.oldSessions} buổi (${formatVND(d.oldDebtAmount)})</span>`);
+            }
+            if (d.unpaidSessions.length > 0) {
+              parts.push(`<span>Chưa đóng: ${d.unpaidSessions.map(s => formatShortDate(s.date)).join(', ')}</span>`);
+            }
+            return `
+              <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-slate-900">${escapeHtml(d.student.name)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">
+                      Tổng nợ ${formatVND(d.debtAmount)} (${d.totalDebtSessions} buổi)
+                    </span>
+                  </div>
+                  <div class="text-xs text-slate-500 flex flex-wrap gap-x-2 gap-y-0.5">
+                    ${parts.join('<span>•</span>')}
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                  ${d.oldSessions > 0 ? `
+                    <button type="button" data-action="pay-one-old" data-student-id="${d.student.id}"
+                      class="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+                      <span>Thu 1 buổi cũ (${formatVND(state.defaultFee)})</span>
+                    </button>
+                  ` : ''}
+                  <button type="button" data-action="settle-all-debt" data-student-id="${d.student.id}"
+                    class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    <span>Thu đủ ${formatVND(d.debtAmount)}</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Old Debt Payments History
+        const oldHistCard = document.getElementById('oldDebtHistoryCard');
+        const oldHistContainer = document.getElementById('oldDebtHistoryContainer');
+        const payments = [...(state.oldDebtPayments || [])].reverse();
+        if (payments.length > 0) {
+          oldHistCard.classList.remove('hidden');
+          oldHistContainer.innerHTML = payments.slice(0, 20).map(p => `
+            <div class="p-3.5 sm:px-4 flex items-center justify-between gap-3 text-sm">
+              <div>
+                <span class="font-semibold text-slate-900">${escapeHtml(p.studentName)}</span>
+                <span class="text-xs text-slate-500 ml-2">đóng ${p.sessions} buổi nợ cũ • ${formatDateVN(p.date)}</span>
+              </div>
+              <span class="font-bold text-emerald-700 text-xs sm:text-sm">+${formatVND(p.amount)}</span>
+            </div>
+          `).join('');
+        } else {
+          oldHistCard.classList.add('hidden');
+        }
+
+        // Monthly Absences Report
+        const months = getAvailableMonths();
+        if (!selectedAbsenceMonth || !months.includes(selectedAbsenceMonth)) {
+          selectedAbsenceMonth = getActiveMonthKey();
+          if (!months.includes(selectedAbsenceMonth)) selectedAbsenceMonth = months[0];
+        }
+        const monthSel = document.getElementById('absenceMonthSelect');
+        if (monthSel) {
+          monthSel.innerHTML = months.map(mk => `<option value="${mk}" ${mk === selectedAbsenceMonth ? 'selected' : ''}>${formatMonthLabel(mk)}</option>`).join('');
+        }
+        const absContainer = document.getElementById('monthlyAbsenceContainer');
+        if (absContainer) {
+          const absList = state.students
+            .filter(st => st.active)
+            .map(st => ({ student: st, ...getStudentMonthlyAbsences(st.id, selectedAbsenceMonth) }))
+            .filter(item => item.count > 0)
+            .sort((a, b) => b.count - a.count);
+
+          if (absList.length === 0) {
+            absContainer.innerHTML = `
+              <div class="p-6 text-center text-sm text-slate-500">
+                Chưa ghi nhận buổi vắng nào trong ${formatMonthLabel(selectedAbsenceMonth)} (khi bạn bắt đầu điểm danh một buổi, các học sinh vắng sẽ tự động hiện đầy đủ ngày tại đây).
+              </div>
+            `;
+          } else {
+            absContainer.innerHTML = absList.map(item => `
+              <div class="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/70">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-sm text-slate-900">${escapeHtml(item.student.name)}</span>
+                  <span class="px-1.5 py-0.5 text-[10px] font-bold rounded ${item.student.paymentType === 'monthly' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">
+                    ${item.student.paymentType === 'monthly' ? 'Theo tháng' : 'Theo buổi'}
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">
+                    Vắng ${item.count} buổi
+                  </span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${item.dates.map(d => `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium">${formatDateVN(d)}</span>`).join('')}
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+
+        // Session History
+        const histContainer = document.getElementById('sessionHistoryContainer');
+        const sortedSessions = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date));
+
+        histContainer.innerHTML = sortedSessions.map(s => {
+          const fee = Number(s.fee) || state.defaultFee;
+          let paid = 0, unpaid = 0, mPresent = 0;
+          state.students.forEach(st => {
+            if (s.records[st.id] === 'paid') paid++;
+            else if (s.records[st.id] === 'unpaid') unpaid++;
+            else if (s.records[st.id] === 'monthly_present') mPresent++;
+          });
+          return `
+            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
+              <div>
+                <div class="font-bold text-sm text-slate-900">${formatDateVN(s.date)} ${s.note ? `<span class="font-normal text-slate-500">— ${escapeHtml(s.note)}</span>` : ''}</div>
+                <div class="text-xs text-slate-500 mt-0.5">
+                  Có mặt: ${paid + unpaid + mPresent} HS (Đóng buổi: <span class="text-emerald-700 font-semibold">${paid}</span>, Nợ: <span class="text-amber-600 font-semibold">${unpaid}</span>, Đóng tháng: <span class="text-indigo-700 font-semibold">${mPresent}</span>)
+                </div>
+              </div>
+              <div class="flex items-center gap-3">
+                <div class="text-right">
+                  <div class="text-sm font-extrabold text-emerald-700">${formatVND(paid * fee)}</div>
+                  ${unpaid > 0 ? `<div class="text-[11px] font-semibold text-amber-600">Nợ: ${formatVND(unpaid * fee)}</div>` : ''}
+                </div>
+                <button type="button" data-action="open-session" data-session-id="${s.id}"
+                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                  Mở buổi
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Render Manage Students & Settings (Tab 5)
+      function renderStudentsAndSettings() {
+        document.getElementById('inputClassName').value = state.className;
+        document.getElementById('inputDefaultFee').value = state.defaultFee;
+        document.getElementById('inputMonthlyTarget').value = state.monthlyTargetSessions;
+        document.getElementById('inputMonthlyFee').value = state.monthlyFee;
+        document.getElementById('inputFirebaseUrl').value = fbConfig.url;
+        document.getElementById('inputFirebaseNode').value = fbConfig.node;
+        document.getElementById('toggleAutoSync').checked = fbConfig.autoSync;
+        document.getElementById('manageStudentCount').textContent = String(state.students.length);
+
+        const list = document.getElementById('manageStudentsList');
+        list.innerHTML = state.students.map((st, idx) => {
+          const isMonthly = st.paymentType === 'monthly';
+          return `
+            <div class="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/70">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-7 h-7 rounded-lg ${isMonthly ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'} font-bold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-sm text-slate-900 truncate ${!st.active ? 'line-through text-slate-400' : ''}">${escapeHtml(st.name)}</span>
+                    <span class="px-1.5 py-0.5 text-[10px] font-bold rounded ${isMonthly ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-600'}">${isMonthly ? 'Theo tháng' : 'Theo buổi'}</span>
+                    ${!isMonthly && st.oldDebtSessions > 0 ? `<span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-100 text-rose-700">Nợ cũ: ${st.oldDebtSessions} buổi</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-500 flex items-center gap-2">
+                    <span>${st.active ? 'Đang học' : 'Đã nghỉ'}</span>
+                    ${st.note ? `<span>• Ghi chú: ${escapeHtml(st.note)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 pl-10 sm:pl-0">
+                <button type="button" data-action="toggle-payment-type" data-student-id="${st.id}"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    isMonthly
+                      ? 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }">
+                  ${isMonthly ? 'Chuyển theo buổi' : 'Chuyển theo tháng'}
+                </button>
+                <button type="button" data-action="toggle-active" data-student-id="${st.id}"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                    st.active
+                      ? 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                  }">
+                  ${st.active ? 'Đã nghỉ' : 'Học lại'}
+                </button>
+                <button type="button" data-action="edit-student" data-student-id="${st.id}" title="Sửa"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button type="button" data-action="delete-student" data-student-id="${st.id}" title="Xoá"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function renderAll() {
+        renderHeaderAndKpis();
+        renderTabs();
+        renderFilterChips();
+        renderSessionSelect();
+        if (activeTab === 'collect') renderCollectList();
+        if (activeTab === 'monthly') renderMonthlyTab();
+        if (activeTab === 'matrix') renderMatrix();
+        if (activeTab === 'debt') renderDebtAndHistory();
+        if (activeTab === 'students') renderStudentsAndSettings();
+      }
+
+      // Actions
+      function setStudentStatus(studentId, status) {
+        const sess = getCurrentSession();
+        if (!sess) return;
+        if (status === 'absent') {
+          delete sess.records[studentId];
+        } else {
+          sess.records[studentId] = status;
+        }
+        saveState();
+        renderAll();
+      }
+
+      function adjustOldDebt(studentId, delta) {
+        const st = state.students.find(x => x.id === studentId);
+        if (!st) return;
+        const next = Math.max(0, (Number(st.oldDebtSessions) || 0) + delta);
+        if (next === st.oldDebtSessions) return;
+        st.oldDebtSessions = next;
+        saveState();
+        renderAll();
+      }
+
+      function adjustMonthlyCarry(studentId, delta) {
+        const st = state.students.find(x => x.id === studentId);
+        if (!st) return;
+        const next = Math.max(0, (Number(st.monthlyCarrySessions) || 0) + delta);
+        if (next === st.monthlyCarrySessions) return;
+        st.monthlyCarrySessions = next;
+        saveState();
+        renderAll();
+      }
+
+      function openPayMonthlyModal(studentId) {
+        const st = state.students.find(x => x.id === studentId);
+        if (!st) return;
+        const info = getMonthlyInfo(st);
+        const defaultAmount = state.monthlyFee || (state.defaultFee * info.target);
+        const sessionsToDeduct = info.currentCycleSessions >= info.target ? info.target : info.currentCycleSessions;
+        const remainingAfter = Math.max(0, info.currentCycleSessions - sessionsToDeduct);
+
+        openModal({
+          title: `Thu học phí tháng — ${st.name}`,
+          bodyHtml: `
+            <div class="space-y-3">
+              <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-xs text-indigo-900 space-y-1">
+                <div>Hiện tại: <strong>${info.currentCycleSessions} / ${info.target} buổi</strong></div>
+                <div>Sau khi chốt chu kỳ: trừ <strong>${sessionsToDeduct} buổi</strong>, còn <strong>${remainingAfter} buổi</strong> chuyển sang chu kỳ mới.</div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Số tiền thu (VNĐ)</label>
+                <input id="modalMonthlyAmount" type="number" step="10000" min="0" value="${defaultAmount}"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú (tuỳ chọn)</label>
+                <input id="modalMonthlyNote" type="text" placeholder="Ví dụ: Đóng tháng 12, chuyển khoản..."
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300">Huỷ</button>
+            <button type="button" id="modalConfirmMonthly" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Xác nhận thu & Chốt chu kỳ</button>
+          `
+        });
+
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalConfirmMonthly').addEventListener('click', () => {
+          const amount = Math.max(0, Number(document.getElementById('modalMonthlyAmount').value) || defaultAmount);
+          const note = document.getElementById('modalMonthlyNote').value.trim();
+          st.monthlySettledSessions = (Number(st.monthlySettledSessions) || 0) + sessionsToDeduct;
+          state.monthlyPayments = state.monthlyPayments || [];
+          state.monthlyPayments.push({
+            id: 'mp_' + Date.now(),
+            studentId: st.id,
+            studentName: st.name,
+            date: getTodayISO(),
+            amount,
+            sessionsDeducted: sessionsToDeduct,
+            note
+          });
+          saveState();
+          closeModal();
+          renderAll();
+          showToast(`Đã thu ${formatVND(amount)} học phí tháng của ${st.name}`);
+        });
+      }
+
+      function undoMonthlyPayment(paymentId) {
+        const payment = (state.monthlyPayments || []).find(p => p.id === paymentId);
+        if (!payment) return;
+        openModal({
+          title: 'Hoàn tác khoản thu tháng?',
+          bodyHtml: `<p class="text-sm text-slate-600">Huỷ khoản thu <strong>${formatVND(payment.amount)}</strong> của <strong>${escapeHtml(payment.studentName)}</strong> và khôi phục lại <strong>${payment.sessionsDeducted || 0} buổi</strong> vào chu kỳ hiện tại?</p>`,
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700">Đóng</button>
+            <button type="button" id="modalConfirmUndoMp" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white">Hoàn tác</button>
+          `
+        });
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalConfirmUndoMp').addEventListener('click', () => {
+          const st = state.students.find(x => x.id === payment.studentId);
+          if (st) {
+            st.monthlySettledSessions = Math.max(0, (Number(st.monthlySettledSessions) || 0) - (Number(payment.sessionsDeducted) || 0));
+          }
+          state.monthlyPayments = state.monthlyPayments.filter(p => p.id !== paymentId);
+          saveState();
+          closeModal();
+          renderAll();
+          showToast('Đã hoàn tác khoản thu theo tháng.');
+        });
+      }
+
+      function payOneOldDebtSession(studentId) {
+        const st = state.students.find(x => x.id === studentId);
+        if (!st || (Number(st.oldDebtSessions) || 0) <= 0) return;
+        st.oldDebtSessions = Math.max(0, st.oldDebtSessions - 1);
+        state.oldDebtPayments = state.oldDebtPayments || [];
+        state.oldDebtPayments.push({
+          id: 'p_' + Date.now(),
+          studentId: st.id,
+          studentName: st.name,
+          sessions: 1,
+          amount: state.defaultFee,
+          date: getTodayISO()
+        });
+        saveState();
+        renderAll();
+        showToast(`Đã thu 1 buổi nợ cũ (${formatVND(state.defaultFee)}) của ${st.name}`);
+      }
+
+      function cycleMatrixCell(sessionId, studentId) {
+        const sess = state.sessions.find(s => s.id === sessionId);
+        const st = state.students.find(x => x.id === studentId);
+        if (!sess || !st) return;
+        const curr = sess.records[studentId] || 'absent';
+        if (st.paymentType === 'monthly') {
+          if (curr === 'monthly_present') delete sess.records[studentId];
+          else sess.records[studentId] = 'monthly_present';
+        } else {
+          if (curr === 'absent') sess.records[studentId] = 'paid';
+          else if (curr === 'paid') sess.records[studentId] = 'unpaid';
+          else delete sess.records[studentId];
+        }
+        saveState();
+        renderAll();
+      }
+
+      function settleStudentAllDebt(studentId) {
+        const st = state.students.find(x => x.id === studentId);
+        const debtInfo = getStudentDebtInfo(studentId);
+        if (!st || debtInfo.debtAmount === 0) return;
+
+        const tagsHtml = [];
+        if (debtInfo.oldSessions > 0) {
+          tagsHtml.push(`<span class="px-2 py-1 rounded bg-rose-50 text-rose-700 text-xs font-semibold">Nợ cũ: ${debtInfo.oldSessions} buổi (${formatVND(debtInfo.oldDebtAmount)})</span>`);
+        }
+        debtInfo.unpaidSessions.forEach(s => {
+          tagsHtml.push(`<span class="px-2 py-1 rounded bg-amber-50 text-amber-800 text-xs font-semibold">${formatShortDate(s.date)} (${formatVND(s.fee)})</span>`);
+        });
+
+        openModal({
+          title: `Xác nhận thu đủ nợ — ${st.name}`,
+          bodyHtml: `
+            <p class="text-sm text-slate-600">
+              Xác nhận <strong>${escapeHtml(st.name)}</strong> đã đóng đủ <strong class="text-emerald-700">${formatVND(debtInfo.debtAmount)}</strong> cho ${debtInfo.totalDebtSessions} buổi học:
+            </p>
+            <div class="flex flex-wrap gap-1.5">
+              ${tagsHtml.join('')}
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300">Huỷ</button>
+            <button type="button" id="modalConfirmSettle" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Xác nhận đã thu</button>
+          `
+        });
+
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalConfirmSettle').addEventListener('click', () => {
+          if (debtInfo.oldSessions > 0) {
+            state.oldDebtPayments = state.oldDebtPayments || [];
+            state.oldDebtPayments.push({
+              id: 'p_' + Date.now(),
+              studentId: st.id,
+              studentName: st.name,
+              sessions: debtInfo.oldSessions,
+              amount: debtInfo.oldDebtAmount,
+              date: getTodayISO()
+            });
+            st.oldDebtSessions = 0;
+          }
+          debtInfo.unpaidSessions.forEach(s => {
+            s.records[studentId] = 'paid';
+          });
+          saveState();
+          closeModal();
+          renderAll();
+          showToast(`Đã thu đủ ${formatVND(debtInfo.debtAmount)} của ${st.name}`);
+        });
+      }
+
+      function openCreateSessionModal() {
+        openModal({
+          title: 'Tạo buổi học mới',
+          bodyHtml: `
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày học</label>
+                <input id="newSessDate" type="date" value="${getTodayISO()}"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Học phí buổi này (VNĐ)</label>
+                <input id="newSessFee" type="number" step="5000" min="0" value="${state.defaultFee}"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú buổi học (tuỳ chọn)</label>
+                <input id="newSessNote" type="text" placeholder="Ví dụ: Ôn tập chương 2..."
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300">Huỷ</button>
+            <button type="button" id="modalSaveSession" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">Tạo buổi</button>
+          `
+        });
+
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalSaveSession').addEventListener('click', () => {
+          const dateVal = document.getElementById('newSessDate').value || getTodayISO();
+          const feeVal = Math.max(0, Number(document.getElementById('newSessFee').value) || state.defaultFee);
+          const noteVal = document.getElementById('newSessNote').value.trim();
+
+          const newSess = {
+            id: 's_' + Date.now(),
+            date: dateVal,
+            fee: feeVal,
+            note: noteVal,
+            records: {}
+          };
+          state.sessions.push(newSess);
+          state.currentSessionId = newSess.id;
+          activeTab = 'collect';
+          saveState();
+          closeModal();
+          renderAll();
+          showToast(`Đã tạo buổi học ${formatDateVN(dateVal)}`);
+        });
+      }
+
+      function openStudentModal(student = null) {
+        const isEdit = Boolean(student);
+        const pType = isEdit ? (student.paymentType || 'session') : 'session';
+        openModal({
+          title: isEdit ? 'Chỉnh sửa học sinh' : 'Thêm học sinh mới',
+          bodyHtml: `
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Họ và tên</label>
+                <input id="modalStudentName" type="text" value="${isEdit ? escapeHtml(student.name) : ''}" placeholder="Nhập họ tên học sinh..."
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Hình thức đóng học phí</label>
+                <select id="modalStudentPayType" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="session" ${pType === 'session' ? 'selected' : ''}>Đóng theo buổi (${formatVND(state.defaultFee)}/buổi)</option>
+                  <option value="monthly" ${pType === 'monthly' ? 'selected' : ''}>Đóng theo tháng (${state.monthlyTargetSessions} buổi = đủ tháng)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Số buổi nợ ngày cũ (nếu đóng theo buổi)</label>
+                <input id="modalStudentOldDebt" type="number" min="0" step="1" value="${isEdit ? (student.oldDebtSessions || 0) : 0}"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú (tuỳ chọn)</label>
+                <input id="modalStudentNote" type="text" value="${isEdit ? escapeHtml(student.note) : ''}" placeholder="Ví dụ: x, R, SĐT phụ huynh..."
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700 hover:bg-slate-300">Huỷ</button>
+            <button type="button" id="modalSaveStudent" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700">${isEdit ? 'Lưu thay đổi' : 'Thêm vào lớp'}</button>
+          `
+        });
+
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalSaveStudent').addEventListener('click', () => {
+          const name = document.getElementById('modalStudentName').value.trim();
+          const paymentType = document.getElementById('modalStudentPayType').value;
+          const oldDebt = Math.max(0, Math.floor(Number(document.getElementById('modalStudentOldDebt').value) || 0));
+          const note = document.getElementById('modalStudentNote').value.trim();
+          if (!name) {
+            showToast('Vui lòng nhập họ tên học sinh.', 'warning');
+            return;
+          }
+          if (isEdit) {
+            student.name = name;
+            student.paymentType = paymentType;
+            student.oldDebtSessions = oldDebt;
+            student.note = note;
+            showToast('Đã cập nhật thông tin học sinh.');
+          } else {
+            state.students.push({
+              id: state.nextStudentId++,
+              name,
+              note,
+              active: true,
+              oldDebtSessions: oldDebt,
+              paymentType,
+              monthlyCarrySessions: 0,
+              monthlySettledSessions: 0
+            });
+            showToast(`Đã thêm học sinh ${name}`);
+          }
+          saveState();
+          closeModal();
+          renderAll();
+        });
+      }
+
+      function generateSessionReportText() {
+        const sess = getCurrentSession();
+        if (!sess) return '';
+        const fee = Number(sess.fee) || state.defaultFee;
+        const paidList = [];
+        const unpaidList = [];
+        const monthlyList = [];
+        state.students.forEach(st => {
+          if (sess.records[st.id] === 'paid') paidList.push(st.name);
+          else if (sess.records[st.id] === 'unpaid') unpaidList.push(st.name);
+          else if (sess.records[st.id] === 'monthly_present') monthlyList.push(st.name);
+        });
+
+        let lines = [
+          `📋 BÁO CÁO THU HỌC PHÍ — ${state.className}`,
+          `📅 Buổi: ${formatDateVN(sess.date)} (${formatVND(fee)}/buổi)`,
+          `✅ Đóng buổi: ${paidList.length} HS — Tổng thu: ${formatVND(paidList.length * fee)}`,
+          `⏳ Chưa đóng buổi này: ${unpaidList.length} HS — ${formatVND(unpaidList.length * fee)}`,
+          `🗓️ HS đóng tháng có mặt: ${monthlyList.length} HS`
+        ];
+        if (unpaidList.length > 0) {
+          lines.push(`Danh sách nợ buổi này: ${unpaidList.join(', ')}`);
+        }
+        return lines.join('\n');
+      }
+
+      function exportMatrixCsv() {
+        const sessionsAsc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
+        const activeMonth = getActiveMonthKey();
+        const headers = ['STT', 'Họ tên', 'Hình thức', 'Trạng thái', 'Ghi chú', 'Nợ cũ / Buổi cũ', ...sessionsAsc.map(s => formatFullDateDMY(s.date)), `Số buổi vắng (${formatMonthLabel(activeMonth)})`, 'Các ngày vắng', 'Đã đóng (VNĐ)', 'Nợ / Tiến độ tháng'];
+
+        const rows = state.students.map((st, idx) => {
+          const isMonthly = st.paymentType === 'monthly';
+          const debtInfo = getStudentDebtInfo(st.id);
+          const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
+          const mInfo = isMonthly ? getMonthlyInfo(st) : null;
+          let paidSum = isMonthly ? mInfo.paidTotalAmount : 0;
+
+          const cells = sessionsAsc.map(s => {
+            const stStatus = s.records[st.id] || 'absent';
+            const fee = Number(s.fee) || state.defaultFee;
+            if (stStatus === 'paid') {
+              paidSum += fee;
+              return 'Đã đóng';
+            }
+            if (stStatus === 'unpaid') return 'Nợ';
+            if (stStatus === 'monthly_present') return 'Có mặt (Tháng)';
+            return '';
+          });
+
+          return [
+            idx + 1,
+            st.name,
+            isMonthly ? 'Theo tháng' : 'Theo buổi',
+            st.active ? 'Đang học' : 'Đã nghỉ',
+            st.note || '',
+            isMonthly ? mInfo.carry : debtInfo.oldSessions,
+            ...cells,
+            absInfo.count,
+            absInfo.dates.map(formatFullDateDMY).join(', '),
+            paidSum,
+            isMonthly ? `${mInfo.currentCycleSessions}/${mInfo.target} buổi` : debtInfo.debtAmount
+          ];
+        });
+
+        const csvLines = [headers, ...rows].map(row =>
+          row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')
+        );
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `thu-hoc-phi-${getTodayISO()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Đã tải xuống file Excel (CSV).');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('.filter-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentFilter = btn.dataset.filter;
+          renderFilterChips();
+          renderCollectList();
+        });
+      });
+
+      document.getElementById('searchStudentInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderCollectList();
+      });
+
+      document.getElementById('toggleHideInactive').addEventListener('change', (e) => {
+        hideInactive = e.target.checked;
+        renderCollectList();
+      });
+
+      document.getElementById('sessionSelect').addEventListener('change', (e) => {
+        state.currentSessionId = e.target.value;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btnSyncStatus').addEventListener('click', () => {
+        pushToFirebase(true);
+      });
+
+      document.getElementById('btnNewSessionTop').addEventListener('click', openCreateSessionModal);
+
+      document.getElementById('btnCopyReport').addEventListener('click', () => {
+        const text = generateSessionReportText();
+        if (text) copyToClipboard(text);
+      });
+
+      document.getElementById('btnMarkAllPaid').addEventListener('click', () => {
+        const sess = getCurrentSession();
+        if (!sess) return;
+        state.students.forEach(st => {
+          if (st.active && st.paymentType !== 'monthly') {
+            sess.records[st.id] = 'paid';
+          }
+        });
+        saveState();
+        renderAll();
+        showToast('Đã đánh dấu Đã đóng cho tất cả HS đóng theo buổi.');
+      });
+
+      document.getElementById('btnMarkAllUnpaid').addEventListener('click', () => {
+        const sess = getCurrentSession();
+        if (!sess) return;
+        state.students.forEach(st => {
+          if (st.active && st.paymentType !== 'monthly' && !sess.records[st.id]) {
+            sess.records[st.id] = 'unpaid';
+          }
+        });
+        saveState();
+        renderAll();
+        showToast('Đã điểm danh có mặt (chưa đóng) cho HS đóng theo buổi.');
+      });
+
+      document.getElementById('btnResetSession').addEventListener('click', () => {
+        const sess = getCurrentSession();
+        if (!sess) return;
+        openModal({
+          title: 'Đặt lại buổi học này?',
+          bodyHtml: `<p class="text-sm text-slate-600">Toàn bộ trạng thái điểm danh / thu tiền của buổi <strong>${formatDateVN(sess.date)}</strong> sẽ được xoá về trống.</p>`,
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700">Huỷ</button>
+            <button type="button" id="modalConfirmResetSess" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white">Đặt lại</button>
+          `
+        });
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalConfirmResetSess').addEventListener('click', () => {
+          sess.records = {};
+          saveState();
+          closeModal();
+          renderAll();
+          showToast('Đã đặt lại dữ liệu buổi học.');
+        });
+      });
+
+      document.getElementById('btnDeleteCurrentSession').addEventListener('click', () => {
+        if (state.sessions.length <= 1) {
+          showToast('Cần giữ lại ít nhất 1 buổi học.', 'warning');
+          return;
+        }
+        const sess = getCurrentSession();
+        openModal({
+          title: 'Xoá buổi học?',
+          bodyHtml: `<p class="text-sm text-slate-600">Bạn có chắc muốn xoá hoàn toàn buổi học ngày <strong>${formatDateVN(sess.date)}</strong> không?</p>`,
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700">Huỷ</button>
+            <button type="button" id="modalConfirmDelSess" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white">Xoá buổi</button>
+          `
+        });
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalConfirmDelSess').addEventListener('click', () => {
+          state.sessions = state.sessions.filter(s => s.id !== sess.id);
+          state.currentSessionId = state.sessions[state.sessions.length - 1].id;
+          saveState();
+          closeModal();
+          renderAll();
+          showToast('Đã xoá buổi học.');
+        });
+      });
+
+      // Delegated clicks inside Tab 1
+      document.getElementById('collectListContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const studentId = Number(btn.dataset.studentId);
+        if (action === 'set-status') setStudentStatus(studentId, btn.dataset.status);
+        else if (action === 'quick-settle') settleStudentAllDebt(studentId);
+        else if (action === 'inc-old-debt') adjustOldDebt(studentId, 1);
+        else if (action === 'dec-old-debt') adjustOldDebt(studentId, -1);
+        else if (action === 'pay-monthly') openPayMonthlyModal(studentId);
+      });
+
+      document.getElementById('monthlySessionSelect').addEventListener('change', (e) => {
+        state.currentSessionId = e.target.value;
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('btnMarkAllMonthlyPresent').addEventListener('click', () => {
+        const sess = getCurrentSession();
+        if (!sess) return;
+        state.students.forEach(st => {
+          if (st.active && st.paymentType === 'monthly') {
+            sess.records[st.id] = 'monthly_present';
+          }
+        });
+        saveState();
+        renderAll();
+        showToast('Đã chấm Có mặt (+1 buổi) cho tất cả HS đóng theo tháng.');
+      });
+
+      // Delegated clicks inside Tab 2 (Monthly)
+      document.getElementById('monthlyStudentsContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const studentId = Number(btn.dataset.studentId);
+        if (action === 'inc-monthly-carry') adjustMonthlyCarry(studentId, 1);
+        else if (action === 'dec-monthly-carry') adjustMonthlyCarry(studentId, -1);
+        else if (action === 'pay-monthly') openPayMonthlyModal(studentId);
+        else if (action === 'set-monthly-status') setStudentStatus(studentId, btn.dataset.status);
+      });
+
+      document.getElementById('monthlyHistoryContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action="undo-monthly-payment"]');
+        if (!btn) return;
+        undoMonthlyPayment(btn.dataset.paymentId);
+      });
+
+      document.getElementById('btnCopyMonthlyReport').addEventListener('click', () => {
+        const list = state.students.filter(st => st.paymentType === 'monthly');
+        const target = state.monthlyTargetSessions || 12;
+        const lines = [
+          `🗓️ THEO DÕI HỌC SINH ĐÓNG THEO THÁNG (${target} buổi = đủ tháng) — ${state.className}`,
+          ...list.map((st, i) => {
+            const info = getMonthlyInfo(st);
+            return `${i + 1}. ${st.name}: ${info.currentCycleSessions}/${target} buổi${info.isDue ? ' [ĐỦ THÁNG]' : ''}`;
+          })
+        ];
+        copyToClipboard(lines.join('\n'));
+      });
+
+      // Delegated clicks inside Tab 3 Matrix
+      document.getElementById('matrixTable').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const studentId = Number(btn.dataset.studentId);
+        if (action === 'cycle-cell') cycleMatrixCell(btn.dataset.sessionId, studentId);
+        else if (action === 'inc-old-debt') adjustOldDebt(studentId, 1);
+        else if (action === 'dec-old-debt') adjustOldDebt(studentId, -1);
+        else if (action === 'inc-monthly-carry') adjustMonthlyCarry(studentId, 1);
+        else if (action === 'dec-monthly-carry') adjustMonthlyCarry(studentId, -1);
+      });
+
+      document.getElementById('btnExportCsvMatrix').addEventListener('click', exportMatrixCsv);
+
+      // Delegated clicks inside Tab 4 Debt & History
+      document.getElementById('debtListContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const studentId = Number(btn.dataset.studentId);
+        if (btn.dataset.action === 'settle-all-debt') settleStudentAllDebt(studentId);
+        else if (btn.dataset.action === 'pay-one-old') payOneOldDebtSession(studentId);
+      });
+
+      document.getElementById('sessionHistoryContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action="open-session"]');
+        if (!btn) return;
+        state.currentSessionId = btn.dataset.sessionId;
+        activeTab = 'collect';
+        saveState();
+        renderAll();
+      });
+
+      document.getElementById('absenceMonthSelect').addEventListener('change', (e) => {
+        selectedAbsenceMonth = e.target.value;
+        renderDebtAndHistory();
+      });
+
+      document.getElementById('btnCopyAbsenceReport').addEventListener('click', () => {
+        const mk = selectedAbsenceMonth || getActiveMonthKey();
+        const absList = state.students
+          .filter(st => st.active)
+          .map(st => ({ student: st, ...getStudentMonthlyAbsences(st.id, mk) }))
+          .filter(item => item.count > 0)
+          .sort((a, b) => b.count - a.count);
+        if (absList.length === 0) {
+          showToast(`Chưa có học sinh nào vắng trong ${formatMonthLabel(mk)}.`, 'warning');
+          return;
+        }
+        const lines = [
+          `📅 DANH SÁCH VẮNG ${formatMonthLabel(mk).toUpperCase()} — ${state.className}`,
+          ...absList.map((item, i) => `${i + 1}. ${item.student.name}: vắng ${item.count} buổi (${item.dates.map(formatFullDateDMY).join(', ')})`)
+        ];
+        copyToClipboard(lines.join('\n'));
+      });
+
+      document.getElementById('btnCopyDebtList').addEventListener('click', () => {
+        const debtors = state.students
+          .map(st => ({ student: st, ...getStudentDebtInfo(st.id) }))
+          .filter(item => item.debtAmount > 0);
+        if (debtors.length === 0) {
+          showToast('Hiện không có học sinh nào còn nợ.', 'warning');
+          return;
+        }
+        const lines = [
+          `📌 DANH SÁCH NỢ HỌC PHÍ — ${state.className}`,
+          ...debtors.map((d, i) => {
+            const detail = [];
+            if (d.oldSessions > 0) detail.push(`${d.oldSessions} buổi nợ cũ`);
+            if (d.unpaidSessions.length > 0) detail.push(`${d.unpaidSessions.length} buổi (${d.unpaidSessions.map(s => formatShortDate(s.date)).join(', ')})`);
+            return `${i + 1}. ${d.student.name}: ${formatVND(d.debtAmount)} — ${detail.join(' + ')}`;
+          })
+        ];
+        copyToClipboard(lines.join('\n'));
+      });
+
+      // Tab 5 Firebase & Class Settings
+      function readFbInputs() {
+        const url = document.getElementById('inputFirebaseUrl').value.trim().replace(/\/+$/, '');
+        const node = document.getElementById('inputFirebaseNode').value.trim().replace(/^\/+|\/+$/g, '');
+        const autoSync = document.getElementById('toggleAutoSync').checked;
+        if (url) fbConfig.url = url;
+        if (node) fbConfig.node = node;
+        fbConfig.autoSync = autoSync;
+        saveFbConfig();
+      }
+
+      document.getElementById('toggleAutoSync').addEventListener('change', () => {
+        readFbInputs();
+        showToast(fbConfig.autoSync ? 'Đã bật tự động đồng bộ Firebase.' : 'Đã tắt tự động đồng bộ Firebase.');
+      });
+
+      document.getElementById('btnPushToFirebase').addEventListener('click', () => {
+        readFbInputs();
+        pushToFirebase(true);
+      });
+
+      document.getElementById('btnPullFromFirebase').addEventListener('click', () => {
+        readFbInputs();
+        pullFromFirebase(true, true);
+      });
+
+      document.getElementById('btnSaveSettings').addEventListener('click', () => {
+        const name = document.getElementById('inputClassName').value.trim();
+        const fee = Math.max(0, Number(document.getElementById('inputDefaultFee').value) || 30000);
+        const mTarget = Math.max(1, Math.floor(Number(document.getElementById('inputMonthlyTarget').value) || 12));
+        const mFee = Math.max(0, Number(document.getElementById('inputMonthlyFee').value) || (fee * mTarget));
+        if (name) state.className = name;
+        state.defaultFee = fee;
+        state.monthlyTargetSessions = mTarget;
+        state.monthlyFee = mFee;
+        readFbInputs();
+        saveState();
+        renderAll();
+        showToast('Đã lưu cài đặt lớp học & Firebase.');
+      });
+
+      document.getElementById('btnOpenAddStudent').addEventListener('click', () => openStudentModal(null));
+
+      document.getElementById('manageStudentsList').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const studentId = Number(btn.dataset.studentId);
+        const student = state.students.find(x => x.id === studentId);
+        if (!student) return;
+
+        if (action === 'toggle-payment-type') {
+          student.paymentType = student.paymentType === 'monthly' ? 'session' : 'monthly';
+          saveState();
+          renderAll();
+          showToast(`${student.name} đã chuyển sang ${student.paymentType === 'monthly' ? 'Đóng theo tháng' : 'Đóng theo buổi'}.`);
+        } else if (action === 'toggle-active') {
+          student.active = !student.active;
+          saveState();
+          renderAll();
+          showToast(student.active ? `${student.name} đã chuyển sang Đang học.` : `${student.name} đã đánh dấu Đã nghỉ.`);
+        } else if (action === 'edit-student') {
+          openStudentModal(student);
+        } else if (action === 'delete-student') {
+          openModal({
+            title: 'Xoá học sinh?',
+            bodyHtml: `<p class="text-sm text-slate-600">Bạn có chắc muốn xoá <strong>${escapeHtml(student.name)}</strong> khỏi danh sách lớp không?</p>`,
+            footerHtml: `
+              <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700">Huỷ</button>
+              <button type="button" id="modalConfirmDelSt" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white">Xoá</button>
+            `
+          });
+          document.getElementById('modalCancel').addEventListener('click', closeModal);
+          document.getElementById('modalConfirmDelSt').addEventListener('click', () => {
+            state.students = state.students.filter(x => x.id !== studentId);
+            state.sessions.forEach(s => { delete s.records[studentId]; });
+            saveState();
+            closeModal();
+            renderAll();
+            showToast(`Đã xoá học sinh ${student.name}.`);
+          });
+        }
+      });
+
+      document.getElementById('btnExportJson').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `sao-luu-hoc-phi-${getTodayISO()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Đã tải file sao lưu JSON.');
+      });
+
+      document.getElementById('inputImportJson').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.sessions)) {
+              throw new Error('Invalid format');
+            }
+            state = normalizeState(parsed);
+            saveState();
+            renderAll();
+            showToast('Đã khôi phục dữ liệu thành công!');
+          } catch (err) {
+            showToast('File sao lưu không hợp lệ.', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btnResetAllData').addEventListener('click', () => {
+        openModal({
+          title: 'Khôi phục danh sách gốc?',
+          bodyHtml: '<p class="text-sm text-slate-600">Toàn bộ dữ liệu buổi học, nợ cũ và học phí sẽ được đặt lại về danh sách 31 học sinh ban đầu (trong đó 7 HS đóng theo tháng).</p>',
+          footerHtml: `
+            <button type="button" id="modalCancel" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-200 text-slate-700">Huỷ</button>
+            <button type="button" id="modalConfirmResetAll" class="px-4 py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white">Khôi phục gốc</button>
+          `
+        });
+        document.getElementById('modalCancel').addEventListener('click', closeModal);
+        document.getElementById('modalConfirmResetAll').addEventListener('click', () => {
+          state = createDefaultState();
+          state.currentSessionId = state.sessions[0].id;
+          saveState();
+          closeModal();
+          renderAll();
+          showToast('Đã khôi phục danh sách gốc.');
+        });
+      });
+
+      // Modal close handlers
+      document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+      document.getElementById('modalOverlay').addEventListener('click', (e) => {
+        if (e.target === document.getElementById('modalOverlay')) closeModal();
+      });
+
+      // Initial render & Firebase bootstrap
+      renderAll();
+      if (fbConfig.autoSync) {
+        pullFromFirebase(false, false);
+      } else {
+        updateSyncUI('offline', 'Tự động đồng bộ đang tắt');
+      }
+      startAutoPoll();
+    })();
+  </script>
+</body>
+</html>
