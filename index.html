@@ -903,13 +903,12 @@
       function getStudentMonthlyAbsences(studentId, monthKey) {
         const mk = monthKey || getActiveMonthKey();
         const monthSessions = state.sessions
-          .filter(s => s.date && s.date.startsWith(mk) && s.records && Object.keys(s.records).length > 0)
+          .filter(s => s.date && s.date.startsWith(mk))
           .sort((a, b) => a.date.localeCompare(b.date));
 
         const absentDates = [];
         for (const sess of monthSessions) {
-          const rec = sess.records[studentId];
-          if (rec !== 'paid' && rec !== 'unpaid' && rec !== 'monthly_present') {
+          if (sess.records && sess.records[studentId] === 'absent') {
             absentDates.push(sess.date);
           }
         }
@@ -1205,13 +1204,15 @@
         const filtered = state.students.filter((st, idx) => {
           if (st.paymentType === 'monthly') return false;
           if (hideInactive && !st.active) return false;
-          const status = sess.records[st.id] || 'absent';
+          const status = sess.records[st.id] || '';
           const debtInfo = getStudentDebtInfo(st.id);
 
           if (currentFilter === 'has-debt') {
             if (debtInfo.debtAmount === 0) return false;
           } else if (currentFilter === 'paid') {
             if (status !== 'paid') return false;
+          } else if (currentFilter === 'absent') {
+            if (status !== 'absent' && status !== '') return false;
           } else if (currentFilter !== 'all' && status !== currentFilter) {
             return false;
           }
@@ -1235,7 +1236,7 @@
         const activeMonth = getActiveMonthKey();
         container.innerHTML = filtered.map(st => {
           const stIndex = state.students.findIndex(x => x.id === st.id) + 1;
-          const status = sess.records[st.id] || 'absent';
+          const status = sess.records[st.id] || '';
           const isMonthly = st.paymentType === 'monthly';
           const debtInfo = getStudentDebtInfo(st.id);
           const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
@@ -1249,7 +1250,9 @@
                 ? 'bg-indigo-50/40'
                 : status === 'unpaid'
                   ? 'bg-amber-50/50'
-                  : 'bg-white';
+                  : status === 'absent'
+                    ? 'bg-rose-50/40'
+                    : 'bg-white';
 
           if (isMonthly) {
             return `
@@ -1367,9 +1370,10 @@
                   <button type="button" data-action="set-status" data-student-id="${st.id}" data-status="absent"
                     class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
                       status === 'absent'
-                        ? 'bg-slate-700 text-white border-slate-700'
-                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-rose-400 hover:text-rose-700'
                     }">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
                     <span>Vắng</span>
                   </button>
                 </div>
@@ -1413,10 +1417,10 @@
             const info = getMonthlyInfo(st);
             const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
             const barColor = info.isDue ? 'bg-amber-500' : 'bg-indigo-600';
-            const sessStatus = (curSess && curSess.records[st.id]) || 'absent';
+            const sessStatus = (curSess && curSess.records[st.id]) || '';
 
             return `
-              <div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${info.isDue ? 'bg-amber-50/40' : (sessStatus === 'monthly_present' ? 'bg-indigo-50/30' : 'bg-white')}">
+              <div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${info.isDue ? 'bg-amber-50/40' : (sessStatus === 'monthly_present' ? 'bg-indigo-50/30' : (sessStatus === 'absent' ? 'bg-rose-50/40' : 'bg-white'))}">
                 <div class="flex-1 min-w-0 space-y-2">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">${stIndex}</span>
@@ -1461,11 +1465,12 @@
                       <span>Có mặt (+1)</span>
                     </button>
                     <button type="button" data-action="set-monthly-status" data-student-id="${st.id}" data-status="absent"
-                      class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                        sessStatus !== 'monthly_present'
-                          ? 'bg-slate-700 text-white border-slate-700'
-                          : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        sessStatus === 'absent'
+                          ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-rose-400 hover:text-rose-700'
                       }">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
                       <span>Vắng</span>
                     </button>
                   </div>
@@ -1589,7 +1594,7 @@
                 `}
               </td>
               ${sessionsAsc.map(s => {
-                const status = s.records[st.id] || 'absent';
+                const status = s.records[st.id] || '';
                 let cellClass = 'text-slate-300 hover:bg-slate-100';
                 let symbol = '—';
                 if (status === 'paid') {
@@ -1601,6 +1606,9 @@
                 } else if (status === 'monthly_present') {
                   cellClass = 'bg-indigo-50 text-indigo-700 font-bold hover:bg-indigo-100';
                   symbol = '●';
+                } else if (status === 'absent') {
+                  cellClass = 'bg-rose-50 text-rose-600 font-bold hover:bg-rose-100';
+                  symbol = 'V';
                 }
                 return `
                   <td class="p-0 text-center border-r border-slate-100">
@@ -1910,7 +1918,7 @@
       function setStudentStatus(studentId, status) {
         const sess = getCurrentSession();
         if (!sess) return;
-        if (status === 'absent') {
+        if (sess.records[studentId] === status) {
           delete sess.records[studentId];
         } else {
           sess.records[studentId] = status;
@@ -2042,13 +2050,15 @@
         const sess = state.sessions.find(s => s.id === sessionId);
         const st = state.students.find(x => x.id === studentId);
         if (!sess || !st) return;
-        const curr = sess.records[studentId] || 'absent';
+        const curr = sess.records[studentId] || '';
         if (st.paymentType === 'monthly') {
-          if (curr === 'monthly_present') delete sess.records[studentId];
-          else sess.records[studentId] = 'monthly_present';
+          if (curr === '') sess.records[studentId] = 'monthly_present';
+          else if (curr === 'monthly_present') sess.records[studentId] = 'absent';
+          else delete sess.records[studentId];
         } else {
-          if (curr === 'absent') sess.records[studentId] = 'paid';
+          if (curr === '') sess.records[studentId] = 'paid';
           else if (curr === 'paid') sess.records[studentId] = 'unpaid';
+          else if (curr === 'unpaid') sess.records[studentId] = 'absent';
           else delete sess.records[studentId];
         }
         saveState();
@@ -2278,6 +2288,7 @@
             }
             if (stStatus === 'unpaid') return 'Nợ';
             if (stStatus === 'monthly_present') return 'Có mặt (Tháng)';
+            if (stStatus === 'absent') return 'Vắng';
             return '';
           });
 
