@@ -162,6 +162,11 @@
           </div>
 
           <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnSaveSessionTop" type="button"
+              class="save-session-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span class="save-btn-label">Lưu buổi học</span>
+            </button>
             <button id="btnMarkAllPaid" type="button"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
               <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
@@ -206,6 +211,19 @@
       <!-- Student Collection List -->
       <div id="collectListContainer" class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
       </div>
+
+      <!-- Sticky Bottom Save Bar (Tab 1) -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky bottom-3 z-20">
+        <div class="flex items-center gap-2 text-xs text-slate-600">
+          <span id="saveStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="saveStatusText" class="font-medium">Dữ liệu đã được lưu.</span>
+        </div>
+        <button id="btnSaveSessionBottom" type="button"
+          class="save-session-btn w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">
+          <i data-lucide="save" class="w-4 h-4"></i>
+          <span class="save-btn-label">Lưu thông tin buổi học</span>
+        </button>
+      </div>
     </section>
 
     <!-- TAB 2: MONTHLY STUDENTS (12 SESSIONS = 1 MONTH) -->
@@ -235,11 +253,18 @@
               class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
             </select>
           </div>
-          <button id="btnMarkAllMonthlyPresent" type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition shrink-0">
-            <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
-            <span>Có mặt tất cả HS tháng</span>
-          </button>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnSaveMonthlySession" type="button"
+              class="save-session-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition shrink-0">
+              <i data-lucide="save" class="w-3.5 h-3.5"></i>
+              <span class="save-btn-label">Lưu buổi học</span>
+            </button>
+            <button id="btnMarkAllMonthlyPresent" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition shrink-0">
+              <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+              <span>Có mặt tất cả HS tháng</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -650,13 +675,31 @@
         if (!Array.isArray(s.sessions) || s.sessions.length === 0) {
           s.sessions = def.sessions;
         } else {
-          s.sessions = s.sessions.map(sess => ({
-            id: String(sess.id || ('s_' + Date.now())),
-            date: String(sess.date || getTodayISO()),
-            fee: Math.max(0, Number(sess.fee) || s.defaultFee),
-            note: String(sess.note || ''),
-            records: (sess.records && typeof sess.records === 'object') ? sess.records : {}
-          }));
+          s.sessions = s.sessions.map(sess => {
+            const cleanRecords = {};
+            if (sess && sess.records && typeof sess.records === 'object') {
+              if (Array.isArray(sess.records)) {
+                sess.records.forEach((val, idx) => {
+                  if (val) cleanRecords[String(idx)] = String(val);
+                });
+              } else {
+                Object.keys(sess.records).forEach(k => {
+                  const val = sess.records[k];
+                  if (val) {
+                    const cleanKey = k.startsWith('st_') ? k.slice(3) : k;
+                    cleanRecords[cleanKey] = String(val);
+                  }
+                });
+              }
+            }
+            return {
+              id: String(sess.id || ('s_' + Date.now())),
+              date: String(sess.date || getTodayISO()),
+              fee: Math.max(0, Number(sess.fee) || s.defaultFee),
+              note: String(sess.note || ''),
+              records: cleanRecords
+            };
+          });
         }
         if (!Array.isArray(s.oldDebtPayments)) s.oldDebtPayments = [];
         if (!Array.isArray(s.monthlyPayments)) s.monthlyPayments = [];
@@ -720,11 +763,61 @@
       let hideInactive = false;
       let selectedAbsenceMonth = null;
 
-      // Firebase Sync Runtime State
+      // Firebase Sync & Save Runtime State
       let lastSyncTime = null;
+      let lastSavedLocalTime = null;
+      let hasUnsavedChanges = false;
+      let pendingPush = false;
       let pushTimer = null;
       let pollInterval = null;
       let isSyncBusy = false;
+
+      function encodeStateForFirebase(stObj) {
+        // Prefix student record keys with "st_" so Firebase Realtime Database never converts numeric keys into an array
+        return {
+          ...stObj,
+          sessions: (stObj.sessions || []).map(sess => {
+            const fbRecords = {};
+            Object.keys(sess.records || {}).forEach(k => {
+              const val = sess.records[k];
+              if (val) fbRecords['st_' + String(k).replace(/^st_/, '')] = val;
+            });
+            return { ...sess, records: fbRecords };
+          })
+        };
+      }
+
+      function updateSaveIndicatorUI() {
+        const dot = document.getElementById('saveStatusDot');
+        const txt = document.getElementById('saveStatusText');
+        const sess = getCurrentSession();
+        const sessDateLabel = sess ? formatFullDateDMY(sess.date) : '';
+
+        if (dot && txt) {
+          dot.className = 'w-2.5 h-2.5 rounded-full shrink-0';
+          if (hasUnsavedChanges) {
+            dot.classList.add('bg-amber-500', 'animate-pulse');
+            txt.textContent = `Có thay đổi chưa lưu lên Firebase (buổi ${sessDateLabel}) — hãy bấm Lưu.`;
+          } else {
+            dot.classList.add('bg-emerald-500');
+            const timeStr = lastSavedLocalTime ? ` lúc ${formatTimeHHMM(lastSavedLocalTime)}` : '';
+            txt.textContent = `Đã lưu buổi ${sessDateLabel}${timeStr}.`;
+          }
+        }
+
+        document.querySelectorAll('.save-session-btn').forEach(btn => {
+          btn.classList.toggle('bg-amber-600', hasUnsavedChanges);
+          btn.classList.toggle('hover:bg-amber-700', hasUnsavedChanges);
+          btn.classList.toggle('bg-blue-600', !hasUnsavedChanges);
+          btn.classList.toggle('hover:bg-blue-700', !hasUnsavedChanges);
+          const lbl = btn.querySelector('.save-btn-label');
+          if (lbl) {
+            lbl.textContent = hasUnsavedChanges
+              ? (btn.id === 'btnSaveSessionBottom' ? `Lưu ngay buổi ${sessDateLabel} •` : 'Lưu ngay •')
+              : (btn.id === 'btnSaveSessionBottom' ? `Lưu thông tin buổi ${sessDateLabel}` : 'Lưu buổi học');
+          }
+        });
+      }
 
       function getFirebaseEndpoint(baseUrl) {
         const cleanUrl = String(baseUrl || fbConfig.url).replace(/\/+$/, '');
@@ -798,24 +891,47 @@
       }
 
       async function pushToFirebase(showFeedback = false) {
-        if (isSyncBusy) return;
+        if (isSyncBusy) {
+          pendingPush = true;
+          return false;
+        }
         isSyncBusy = true;
+        pendingPush = false;
         updateSyncUI('syncing');
+        const snapshotTimestamp = state.updatedAt;
+        let success = false;
         try {
-          await fetchWithFallback('PUT', state);
+          await fetchWithFallback('PUT', encodeStateForFirebase(state));
           lastSyncTime = Date.now();
+          lastSavedLocalTime = lastSyncTime;
+          if (state.updatedAt === snapshotTimestamp) {
+            hasUnsavedChanges = false;
+          }
           updateSyncUI('synced');
-          if (showFeedback) showToast('Đã đẩy dữ liệu lên Firebase!');
+          updateSaveIndicatorUI();
+          success = true;
+          if (showFeedback) showToast('Đã lưu & đồng bộ lên Firebase thành công!');
         } catch (err) {
-          updateSyncUI('offline', 'Không thể kết nối Firebase — dữ liệu vẫn an toàn trên máy');
-          if (showFeedback) showToast('Không thể kết nối Firebase. Kiểm tra lại URL hoặc mạng.', 'warning');
+          updateSyncUI('offline', 'Chưa kết nối Firebase — dữ liệu đã lưu trên máy');
+          updateSaveIndicatorUI();
+          if (showFeedback) showToast('Đã lưu trên máy (chưa kết nối được Firebase).', 'warning');
         } finally {
           isSyncBusy = false;
+          if (pendingPush) {
+            pendingPush = false;
+            pushToFirebase(false);
+          }
         }
+        return success;
       }
 
       async function pullFromFirebase(forceApply = false, showFeedback = false) {
         if (isSyncBusy) return;
+        if (!forceApply && hasUnsavedChanges) {
+          // Never overwrite unsaved local edits; push local edits instead
+          pushToFirebase(false);
+          return;
+        }
         isSyncBusy = true;
         updateSyncUI('syncing');
         try {
@@ -823,8 +939,10 @@
           lastSyncTime = Date.now();
           if (remote && typeof remote === 'object' && Array.isArray(remote.students)) {
             const remoteNorm = normalizeState(remote);
-            if (forceApply || remoteNorm.updatedAt > state.updatedAt) {
+            if (forceApply || (!hasUnsavedChanges && remoteNorm.updatedAt > state.updatedAt)) {
               state = remoteNorm;
+              hasUnsavedChanges = false;
+              lastSavedLocalTime = Date.now();
               try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               } catch (e) { /* ignore */ }
@@ -845,11 +963,16 @@
             return;
           }
           updateSyncUI('synced');
+          updateSaveIndicatorUI();
         } catch (err) {
           updateSyncUI('offline', 'Chưa kết nối Firebase — đang dùng dữ liệu lưu cục bộ');
           if (showFeedback) showToast('Không thể tải từ Firebase. Kiểm tra lại URL hoặc quyền truy cập.', 'warning');
         } finally {
           isSyncBusy = false;
+          if (pendingPush) {
+            pendingPush = false;
+            pushToFirebase(false);
+          }
         }
       }
 
@@ -858,13 +981,13 @@
         if (pushTimer) clearTimeout(pushTimer);
         pushTimer = setTimeout(() => {
           pushToFirebase(false);
-        }, 800);
+        }, 600);
       }
 
       function startAutoPoll() {
         if (pollInterval) clearInterval(pollInterval);
         pollInterval = setInterval(() => {
-          if (fbConfig.autoSync && !isSyncBusy) {
+          if (fbConfig.autoSync && !isSyncBusy && !hasUnsavedChanges) {
             pullFromFirebase(false, false);
           }
         }, 20000);
@@ -872,12 +995,45 @@
 
       function saveState() {
         state.updatedAt = Date.now();
+        hasUnsavedChanges = true;
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          lastSavedLocalTime = Date.now();
         } catch (e) {
           // Ignore storage errors
         }
+        updateSaveIndicatorUI();
         scheduleAutoPush();
+      }
+
+      async function saveCurrentSessionExplicit() {
+        if (pushTimer) {
+          clearTimeout(pushTimer);
+          pushTimer = null;
+        }
+        state.updatedAt = Date.now();
+        let localOk = false;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          localOk = true;
+          lastSavedLocalTime = Date.now();
+        } catch (e) {
+          localOk = false;
+        }
+        const fbOk = await pushToFirebase(false);
+        if (fbOk) {
+          hasUnsavedChanges = false;
+          updateSaveIndicatorUI();
+          const sess = getCurrentSession();
+          showToast(`Đã lưu buổi ${sess ? formatFullDateDMY(sess.date) : ''} lên máy & Firebase!`);
+        } else if (localOk) {
+          hasUnsavedChanges = false;
+          updateSaveIndicatorUI();
+          const sess = getCurrentSession();
+          showToast(`Đã lưu buổi ${sess ? formatFullDateDMY(sess.date) : ''} trên máy!`);
+        } else {
+          showToast('Không thể lưu vào trình duyệt hoặc Firebase. Hãy kiểm tra lại kết nối.', 'error');
+        }
       }
 
       // Helpers
@@ -1912,6 +2068,7 @@
         if (activeTab === 'matrix') renderMatrix();
         if (activeTab === 'debt') renderDebtAndHistory();
         if (activeTab === 'students') renderStudentsAndSettings();
+        updateSaveIndicatorUI();
       }
 
       // Actions
@@ -2355,8 +2512,12 @@
       });
 
       document.getElementById('btnSyncStatus').addEventListener('click', () => {
-        pushToFirebase(true);
+        saveCurrentSessionExplicit();
       });
+
+      document.getElementById('btnSaveSessionTop').addEventListener('click', saveCurrentSessionExplicit);
+      document.getElementById('btnSaveSessionBottom').addEventListener('click', saveCurrentSessionExplicit);
+      document.getElementById('btnSaveMonthlySession').addEventListener('click', saveCurrentSessionExplicit);
 
       document.getElementById('btnNewSessionTop').addEventListener('click', openCreateSessionModal);
 
