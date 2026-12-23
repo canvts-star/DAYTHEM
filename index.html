@@ -208,6 +208,9 @@
         </div>
       </div>
 
+      <!-- Live Per-Session Reconciliation Strip -->
+      <div id="sessionReconcileBar" class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm"></div>
+
       <!-- Student Collection List -->
       <div id="collectListContainer" class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
       </div>
@@ -368,11 +371,21 @@
         <div id="monthlyAbsenceContainer" class="divide-y divide-slate-100"></div>
       </div>
 
-      <!-- Sessions History -->
+      <!-- Per-Session Collection Statistics -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100">
-          <h2 class="text-base font-bold text-slate-900">Lịch sử các buổi học</h2>
-          <p class="text-xs text-slate-500">Tổng hợp số lượng học sinh và số tiền đã thu theo từng ngày</p>
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600"></i>
+              <span>Thống kê thu từng buổi (Đủ / Thiếu / Thu nợ cũ / Thu tháng)</span>
+            </h2>
+            <p class="text-xs text-slate-500">Đối chiếu dự thu buổi, thực thu, số tiền thiếu và các khoản thu nợ cũ / thu tháng trong cùng ngày</p>
+          </div>
+          <button id="btnCopySessionStats" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Sao chép thống kê</span>
+          </button>
         </div>
         <div id="sessionHistoryContainer" class="divide-y divide-slate-100"></div>
       </div>
@@ -1076,6 +1089,79 @@
         };
       }
 
+      function getSessionCollectionStats(sess) {
+        if (!sess) {
+          return {
+            fee: state.defaultFee,
+            paidCount: 0, unpaidCount: 0, monthlyPresentCount: 0, absentCount: 0,
+            paidNames: [], unpaidNames: [],
+            expectedAmount: 0, paidAmount: 0, missingAmount: 0,
+            oldDebtAmount: 0, oldDebtItems: [],
+            monthlyAmount: 0, monthlyItems: [],
+            totalCashIn: 0, diffVsExpected: 0,
+            statusType: 'empty', statusLabel: 'Chưa chấm'
+          };
+        }
+        const fee = Number(sess.fee) || state.defaultFee;
+        let paidCount = 0, unpaidCount = 0, monthlyPresentCount = 0, absentCount = 0;
+        const paidNames = [];
+        const unpaidNames = [];
+
+        for (const st of state.students) {
+          const rec = sess.records ? sess.records[st.id] : '';
+          if (rec === 'paid') {
+            paidCount++;
+            paidNames.push(st.name);
+          } else if (rec === 'unpaid') {
+            unpaidCount++;
+            unpaidNames.push(st.name);
+          } else if (rec === 'monthly_present') {
+            monthlyPresentCount++;
+          } else if (rec === 'absent') {
+            absentCount++;
+          }
+        }
+
+        const expectedAmount = (paidCount + unpaidCount) * fee;
+        const paidAmount = paidCount * fee;
+        const missingAmount = unpaidCount * fee;
+
+        const oldDebtItems = (state.oldDebtPayments || []).filter(p => p.date === sess.date);
+        const oldDebtAmount = oldDebtItems.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+        const monthlyItems = (state.monthlyPayments || []).filter(p => p.date === sess.date);
+        const monthlyAmount = monthlyItems.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+        const totalCashIn = paidAmount + oldDebtAmount + monthlyAmount;
+        const diffVsExpected = totalCashIn - expectedAmount;
+
+        let statusType = 'empty';
+        let statusLabel = 'Chưa chấm';
+        if (paidCount + unpaidCount > 0) {
+          if (unpaidCount === 0) {
+            statusType = 'full';
+            statusLabel = 'Thu đủ buổi (100%)';
+          } else {
+            statusType = 'short';
+            statusLabel = `Thiếu ${formatVND(missingAmount)} (${unpaidCount} HS)`;
+          }
+        } else if (oldDebtAmount > 0 || monthlyAmount > 0 || monthlyPresentCount > 0) {
+          statusType = 'full';
+          statusLabel = 'Có ghi nhận thu/điểm danh';
+        }
+
+        return {
+          fee,
+          paidCount, unpaidCount, monthlyPresentCount, absentCount,
+          paidNames, unpaidNames,
+          expectedAmount, paidAmount, missingAmount,
+          oldDebtAmount, oldDebtItems,
+          monthlyAmount, monthlyItems,
+          totalCashIn, diffVsExpected,
+          statusType, statusLabel
+        };
+      }
+
       function getStudentDebtInfo(studentId) {
         const st = state.students.find(x => x.id === studentId);
         const oldSessions = st ? Math.max(0, Math.floor(Number(st.oldDebtSessions) || 0)) : 0;
@@ -1345,8 +1431,48 @@
         });
       }
 
+      function renderSessionReconcileBar() {
+        const bar = document.getElementById('sessionReconcileBar');
+        if (!bar) return;
+        const sess = getCurrentSession();
+        const st = getSessionCollectionStats(sess);
+
+        const pillClass = st.statusType === 'full'
+          ? 'bg-emerald-100 text-emerald-800'
+          : st.statusType === 'short'
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-slate-100 text-slate-600';
+
+        const diffText = st.diffVsExpected > 0
+          ? `<span class="text-emerald-700 font-bold">+${formatVND(st.diffVsExpected)} (nhờ thu nợ cũ / tháng)</span>`
+          : st.diffVsExpected < 0
+            ? `<span class="text-rose-600 font-bold">${formatVND(st.diffVsExpected)}</span>`
+            : `<span class="text-slate-600 font-semibold">Khớp dự thu (0đ)</span>`;
+
+        bar.innerHTML = `
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold text-slate-800 uppercase tracking-wide">Đối chiếu buổi ${sess ? formatFullDateDMY(sess.date) : ''}:</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold ${pillClass}">${st.statusLabel}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+              <span>Dự thu buổi: <strong class="text-slate-900">${formatVND(st.expectedAmount)}</strong> (${st.paidCount + st.unpaidCount} HS)</span>
+              <span>Thực thu buổi: <strong class="text-emerald-700">${formatVND(st.paidAmount)}</strong></span>
+              <span>Thiếu buổi: <strong class="${st.missingAmount > 0 ? 'text-amber-600' : 'text-slate-400'}">${formatVND(st.missingAmount)}</strong></span>
+              <span>Thu nợ cũ: <strong class="${st.oldDebtAmount > 0 ? 'text-blue-700' : 'text-slate-400'}">${formatVND(st.oldDebtAmount)}</strong></span>
+              ${st.monthlyAmount > 0 ? `<span>Thu tháng: <strong class="text-indigo-700">${formatVND(st.monthlyAmount)}</strong></span>` : ''}
+              <span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
+                Tổng cầm về: ${formatVND(st.totalCashIn)}
+              </span>
+              <span>Chênh lệch: ${diffText}</span>
+            </div>
+          </div>
+        `;
+      }
+
       // Render Collect List (Tab 1)
       function renderCollectList() {
+        renderSessionReconcileBar();
         const container = document.getElementById('collectListContainer');
         const sess = getCurrentSession();
         if (!sess) {
@@ -1958,36 +2084,78 @@
           }
         }
 
-        // Session History
+        // Per-Session Collection Statistics
         const histContainer = document.getElementById('sessionHistoryContainer');
         const sortedSessions = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date));
 
         histContainer.innerHTML = sortedSessions.map(s => {
-          const fee = Number(s.fee) || state.defaultFee;
-          let paid = 0, unpaid = 0, mPresent = 0;
-          state.students.forEach(st => {
-            if (s.records[st.id] === 'paid') paid++;
-            else if (s.records[st.id] === 'unpaid') unpaid++;
-            else if (s.records[st.id] === 'monthly_present') mPresent++;
-          });
+          const st = getSessionCollectionStats(s);
+          const badgeClass = st.statusType === 'full'
+            ? 'bg-emerald-100 text-emerald-800'
+            : st.statusType === 'short'
+              ? 'bg-amber-100 text-amber-800'
+              : 'bg-slate-100 text-slate-600';
+
+          const extraLines = [];
+          if (st.unpaidNames.length > 0) {
+            extraLines.push(`<span class="text-amber-700"><strong>Thiếu buổi này:</strong> ${escapeHtml(st.unpaidNames.join(', '))}</span>`);
+          }
+          if (st.oldDebtItems.length > 0) {
+            const oldDetail = st.oldDebtItems.map(p => `${p.studentName} (${formatVND(p.amount)})`).join(', ');
+            extraLines.push(`<span class="text-blue-700"><strong>Thu nợ cũ:</strong> ${escapeHtml(oldDetail)}</span>`);
+          }
+          if (st.monthlyItems.length > 0) {
+            const mDetail = st.monthlyItems.map(p => `${p.studentName} (${formatVND(p.amount)})`).join(', ');
+            extraLines.push(`<span class="text-indigo-700"><strong>Thu tháng:</strong> ${escapeHtml(mDetail)}</span>`);
+          }
+
           return `
-            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
-              <div>
-                <div class="font-bold text-sm text-slate-900">${formatDateVN(s.date)} ${s.note ? `<span class="font-normal text-slate-500">— ${escapeHtml(s.note)}</span>` : ''}</div>
-                <div class="text-xs text-slate-500 mt-0.5">
-                  Có mặt: ${paid + unpaid + mPresent} HS (Đóng buổi: <span class="text-emerald-700 font-semibold">${paid}</span>, Nợ: <span class="text-amber-600 font-semibold">${unpaid}</span>, Đóng tháng: <span class="text-indigo-700 font-semibold">${mPresent}</span>)
-                </div>
-              </div>
-              <div class="flex items-center gap-3">
-                <div class="text-right">
-                  <div class="text-sm font-extrabold text-emerald-700">${formatVND(paid * fee)}</div>
-                  ${unpaid > 0 ? `<div class="text-[11px] font-semibold text-amber-600">Nợ: ${formatVND(unpaid * fee)}</div>` : ''}
+            <div class="p-4 space-y-3 hover:bg-slate-50/60 transition">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-sm text-slate-900">${formatDateVN(s.date)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${st.statusLabel}</span>
+                  ${s.note ? `<span class="text-xs text-slate-500">— ${escapeHtml(s.note)}</span>` : ''}
                 </div>
                 <button type="button" data-action="open-session" data-session-id="${s.id}"
-                  class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                  class="self-start sm:self-auto px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
                   Mở buổi
                 </button>
               </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
+                  <div class="text-slate-500">Dự thu buổi</div>
+                  <div class="font-bold text-slate-900 mt-0.5">${formatVND(st.expectedAmount)}</div>
+                  <div class="text-[11px] text-slate-400">${st.paidCount + st.unpaidCount} HS đóng buổi</div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-emerald-50/50 border border-emerald-100">
+                  <div class="text-emerald-700">Thu đúng buổi</div>
+                  <div class="font-bold text-emerald-700 mt-0.5">${formatVND(st.paidAmount)}</div>
+                  <div class="text-[11px] text-emerald-600/80">${st.paidCount} HS đã đóng</div>
+                </div>
+                <div class="p-2.5 rounded-lg ${st.missingAmount > 0 ? 'bg-amber-50/70 border-amber-200' : 'bg-slate-50 border-slate-100'} border">
+                  <div class="${st.missingAmount > 0 ? 'text-amber-700' : 'text-slate-500'}">Thiếu so với buổi</div>
+                  <div class="font-bold ${st.missingAmount > 0 ? 'text-amber-700' : 'text-slate-400'} mt-0.5">${formatVND(st.missingAmount)}</div>
+                  <div class="text-[11px] ${st.missingAmount > 0 ? 'text-amber-600' : 'text-slate-400'}">${st.unpaidCount} HS nợ • ${st.absentCount} vắng</div>
+                </div>
+                <div class="p-2.5 rounded-lg ${st.oldDebtAmount + st.monthlyAmount > 0 ? 'bg-blue-50/60 border-blue-200' : 'bg-slate-50 border-slate-100'} border">
+                  <div class="text-blue-700">Thu nợ cũ & tháng</div>
+                  <div class="font-bold ${st.oldDebtAmount + st.monthlyAmount > 0 ? 'text-blue-700' : 'text-slate-400'} mt-0.5">${formatVND(st.oldDebtAmount + st.monthlyAmount)}</div>
+                  <div class="text-[11px] text-slate-500">Nợ cũ: ${formatVND(st.oldDebtAmount)} • Tháng: ${formatVND(st.monthlyAmount)}</div>
+                </div>
+                <div class="col-span-2 sm:col-span-1 p-2.5 rounded-lg bg-emerald-600 text-white">
+                  <div class="text-emerald-100">Tổng thực nhận</div>
+                  <div class="font-extrabold text-sm mt-0.5">${formatVND(st.totalCashIn)}</div>
+                  <div class="text-[11px] text-emerald-100">${st.monthlyPresentCount > 0 ? `+${st.monthlyPresentCount} HS tháng có mặt` : 'Tiền thu trong ngày'}</div>
+                </div>
+              </div>
+
+              ${extraLines.length > 0 ? `
+                <div class="text-xs flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
+                  ${extraLines.join('')}
+                </div>
+              ` : ''}
             </div>
           `;
         }).join('');
@@ -2144,11 +2312,12 @@
           const note = document.getElementById('modalMonthlyNote').value.trim();
           st.monthlySettledSessions = (Number(st.monthlySettledSessions) || 0) + sessionsToDeduct;
           state.monthlyPayments = state.monthlyPayments || [];
+          const activeSessForMonthly = getCurrentSession();
           state.monthlyPayments.push({
             id: 'mp_' + Date.now(),
             studentId: st.id,
             studentName: st.name,
-            date: getTodayISO(),
+            date: (activeSessForMonthly && activeSessForMonthly.date) || getTodayISO(),
             amount,
             sessionsDeducted: sessionsToDeduct,
             note
@@ -2190,13 +2359,14 @@
         if (!st || (Number(st.oldDebtSessions) || 0) <= 0) return;
         st.oldDebtSessions = Math.max(0, st.oldDebtSessions - 1);
         state.oldDebtPayments = state.oldDebtPayments || [];
+        const activeSessForOld = getCurrentSession();
         state.oldDebtPayments.push({
           id: 'p_' + Date.now(),
           studentId: st.id,
           studentName: st.name,
           sessions: 1,
           amount: state.defaultFee,
-          date: getTodayISO()
+          date: (activeSessForOld && activeSessForOld.date) || getTodayISO()
         });
         saveState();
         renderAll();
@@ -2255,13 +2425,14 @@
         document.getElementById('modalConfirmSettle').addEventListener('click', () => {
           if (debtInfo.oldSessions > 0) {
             state.oldDebtPayments = state.oldDebtPayments || [];
+            const activeSessForSettle = getCurrentSession();
             state.oldDebtPayments.push({
               id: 'p_' + Date.now(),
               studentId: st.id,
               studentName: st.name,
               sessions: debtInfo.oldSessions,
               amount: debtInfo.oldDebtAmount,
-              date: getTodayISO()
+              date: (activeSessForSettle && activeSessForSettle.date) || getTodayISO()
             });
             st.oldDebtSessions = 0;
           }
@@ -2401,25 +2572,19 @@
       function generateSessionReportText() {
         const sess = getCurrentSession();
         if (!sess) return '';
-        const fee = Number(sess.fee) || state.defaultFee;
-        const paidList = [];
-        const unpaidList = [];
-        const monthlyList = [];
-        state.students.forEach(st => {
-          if (sess.records[st.id] === 'paid') paidList.push(st.name);
-          else if (sess.records[st.id] === 'unpaid') unpaidList.push(st.name);
-          else if (sess.records[st.id] === 'monthly_present') monthlyList.push(st.name);
-        });
-
-        let lines = [
-          `📋 BÁO CÁO THU HỌC PHÍ — ${state.className}`,
-          `📅 Buổi: ${formatDateVN(sess.date)} (${formatVND(fee)}/buổi)`,
-          `✅ Đóng buổi: ${paidList.length} HS — Tổng thu: ${formatVND(paidList.length * fee)}`,
-          `⏳ Chưa đóng buổi này: ${unpaidList.length} HS — ${formatVND(unpaidList.length * fee)}`,
-          `🗓️ HS đóng tháng có mặt: ${monthlyList.length} HS`
+        const st = getSessionCollectionStats(sess);
+        const lines = [
+          `📋 THỐNG KÊ THU BUỔI — ${state.className}`,
+          `📅 Buổi: ${formatDateVN(sess.date)} (${formatVND(st.fee)}/buổi) — ${st.statusLabel}`,
+          `🎯 Dự thu buổi: ${formatVND(st.expectedAmount)} (${st.paidCount + st.unpaidCount} HS có mặt đóng buổi)`,
+          `✅ Thực thu đúng buổi: ${formatVND(st.paidAmount)} (${st.paidCount} HS)`,
+          `⏳ Thiếu so với buổi: ${formatVND(st.missingAmount)} (${st.unpaidCount} HS)`,
+          `🔄 Thu nợ cũ trong ngày: ${formatVND(st.oldDebtAmount)}`,
+          `🗓️ Thu học phí tháng trong ngày: ${formatVND(st.monthlyAmount)} (${st.monthlyPresentCount} HS tháng có mặt)`,
+          `💰 TỔNG THỰC NHẬN TRONG NGÀY: ${formatVND(st.totalCashIn)}`
         ];
-        if (unpaidList.length > 0) {
-          lines.push(`Danh sách nợ buổi này: ${unpaidList.join(', ')}`);
+        if (st.unpaidNames.length > 0) {
+          lines.push(`📌 DS thiếu buổi này: ${st.unpaidNames.join(', ')}`);
         }
         return lines.join('\n');
       }
@@ -2714,6 +2879,18 @@
           `📅 DANH SÁCH VẮNG ${formatMonthLabel(mk).toUpperCase()} — ${state.className}`,
           ...absList.map((item, i) => `${i + 1}. ${item.student.name}: vắng ${item.count} buổi (${item.dates.map(formatFullDateDMY).join(', ')})`)
         ];
+        copyToClipboard(lines.join('\n'));
+      });
+
+      document.getElementById('btnCopySessionStats').addEventListener('click', () => {
+        const sortedSessions = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date));
+        const lines = [`📊 THỐNG KÊ THU TỪNG BUỔI — ${state.className}`];
+        sortedSessions.forEach(s => {
+          const st = getSessionCollectionStats(s);
+          lines.push(
+            `• ${formatDateVN(s.date)} [${st.statusLabel}] | Dự thu: ${formatVND(st.expectedAmount)} | Thu buổi: ${formatVND(st.paidAmount)} | Thiếu: ${formatVND(st.missingAmount)} | Nợ cũ: ${formatVND(st.oldDebtAmount)} | Tháng: ${formatVND(st.monthlyAmount)} => Tổng nhận: ${formatVND(st.totalCashIn)}`
+          );
+        });
         copyToClipboard(lines.join('\n'));
       });
 
