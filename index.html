@@ -185,6 +185,9 @@
           </div>
         </div>
 
+        <!-- Saved Sessions Quick Date Pills -->
+        <div id="sessionPillsBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1"></div>
+
         <!-- Search & Filter -->
         <div class="flex flex-col md:flex-row md:items-center gap-3 pt-2 border-t border-slate-100">
           <div class="relative flex-1">
@@ -387,6 +390,7 @@
             <span>Sao chép thống kê</span>
           </button>
         </div>
+        <div id="allSessionsCumulativeBar" class="p-3.5 sm:px-4 bg-slate-50 border-b border-slate-200"></div>
         <div id="sessionHistoryContainer" class="divide-y divide-slate-100"></div>
       </div>
     </section>
@@ -653,8 +657,9 @@
           ],
           oldDebtPayments: [],
           monthlyPayments: [],
+          deletedSessionIds: [],
           currentSessionId: null,
-          updatedAt: Date.now()
+          updatedAt: 0
         };
       }
 
@@ -716,10 +721,12 @@
         }
         if (!Array.isArray(s.oldDebtPayments)) s.oldDebtPayments = [];
         if (!Array.isArray(s.monthlyPayments)) s.monthlyPayments = [];
+        if (!Array.isArray(s.deletedSessionIds)) s.deletedSessionIds = [];
         if (!s.currentSessionId || !s.sessions.some(x => x.id === s.currentSessionId)) {
-          s.currentSessionId = s.sessions[s.sessions.length - 1].id;
+          const sortedDesc = [...s.sessions].sort((a, b) => b.date.localeCompare(a.date));
+          s.currentSessionId = sortedDesc[0].id;
         }
-        s.updatedAt = Number(s.updatedAt) || Date.now();
+        s.updatedAt = (rawState && typeof rawState.updatedAt === 'number') ? rawState.updatedAt : 0;
         return s;
       }
 
@@ -784,6 +791,97 @@
       let pushTimer = null;
       let pollInterval = null;
       let isSyncBusy = false;
+      let hasSyncedOnce = false;
+
+      function isSessionEmptyDefault(sess) {
+        return !sess.records || Object.keys(sess.records).length === 0;
+      }
+
+      function mergeStates(localState, remoteState) {
+        const local = normalizeState(localState);
+        const remote = normalizeState(remoteState);
+
+        // If local is uninitialized default (updatedAt === 0), take remote completely
+        if (local.updatedAt === 0 && remote.updatedAt > 0) {
+          return remote;
+        }
+        // If remote is uninitialized default, keep local
+        if (remote.updatedAt === 0 && local.updatedAt > 0) {
+          return local;
+        }
+
+        const localIsNewer = local.updatedAt >= remote.updatedAt;
+        const primary = localIsNewer ? local : remote;
+        const secondary = localIsNewer ? remote : local;
+
+        const deletedSet = new Set([
+          ...(local.deletedSessionIds || []),
+          ...(remote.deletedSessionIds || [])
+        ]);
+
+        // Merge sessions by ID, preserving ALL saved days from both local and remote
+        const sessMap = new Map();
+        const addSess = (sess, isFromPrimary) => {
+          if (!sess || !sess.id || deletedSet.has(sess.id)) return;
+          if (!sessMap.has(sess.id)) {
+            sessMap.set(sess.id, {
+              ...sess,
+              records: { ...(sess.records || {}) }
+            });
+          } else {
+            const existing = sessMap.get(sess.id);
+            const mergedRecords = isFromPrimary
+              ? { ...(existing.records || {}), ...(sess.records || {}) }
+              : { ...(sess.records || {}), ...(existing.records || {}) };
+            sessMap.set(sess.id, {
+              ...(isFromPrimary ? sess : existing),
+              records: mergedRecords
+            });
+          }
+        };
+
+        secondary.sessions.forEach(s => addSess(s, false));
+        primary.sessions.forEach(s => addSess(s, true));
+
+        // Deduplicate: if a date has both a non-empty session and an empty auto-created default session, drop the empty one
+        const byDate = new Map();
+        for (const sess of sessMap.values()) {
+          if (!byDate.has(sess.date)) byDate.set(sess.date, []);
+          byDate.get(sess.date).push(sess);
+        }
+        const mergedSessions = [];
+        for (const list of byDate.values()) {
+          const nonEmpty = list.filter(x => !isSessionEmptyDefault(x));
+          if (nonEmpty.length > 0) {
+            mergedSessions.push(...nonEmpty);
+          } else {
+            mergedSessions.push(list[0]);
+          }
+        }
+        mergedSessions.sort((a, b) => a.date.localeCompare(b.date));
+
+        // Merge payments by id (union so no past payment is ever lost)
+        const mergeById = (arrA, arrB) => {
+          const map = new Map();
+          (arrB || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+          (arrA || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+          return Array.from(map.values());
+        };
+
+        const mergedCurrentId = mergedSessions.some(x => x.id === local.currentSessionId)
+          ? local.currentSessionId
+          : (mergedSessions.length > 0 ? mergedSessions[mergedSessions.length - 1].id : null);
+
+        return normalizeState({
+          ...primary,
+          sessions: mergedSessions.length > 0 ? mergedSessions : primary.sessions,
+          oldDebtPayments: mergeById(primary.oldDebtPayments, secondary.oldDebtPayments),
+          monthlyPayments: mergeById(primary.monthlyPayments, secondary.monthlyPayments),
+          deletedSessionIds: Array.from(deletedSet),
+          currentSessionId: mergedCurrentId,
+          updatedAt: Math.max(local.updatedAt, remote.updatedAt)
+        });
+      }
 
       function encodeStateForFirebase(stObj) {
         // Prefix student record keys with "st_" so Firebase Realtime Database never converts numeric keys into an array
@@ -911,10 +1009,23 @@
         isSyncBusy = true;
         pendingPush = false;
         updateSyncUI('syncing');
-        const snapshotTimestamp = state.updatedAt;
         let success = false;
         try {
+          // Safety guard: before the first push of a session, fetch & merge remote so past days on Firebase are NEVER overwritten
+          if (!hasSyncedOnce) {
+            try {
+              const remote = await fetchWithFallback('GET');
+              if (remote && typeof remote === 'object' && Array.isArray(remote.students)) {
+                state = mergeStates(state, remote);
+                state.updatedAt = Date.now();
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+                renderAll();
+              }
+            } catch (e) { /* proceed with local push */ }
+          }
+          const snapshotTimestamp = state.updatedAt;
           await fetchWithFallback('PUT', encodeStateForFirebase(state));
+          hasSyncedOnce = true;
           lastSyncTime = Date.now();
           lastSavedLocalTime = lastSyncTime;
           if (state.updatedAt === snapshotTimestamp) {
@@ -923,7 +1034,7 @@
           updateSyncUI('synced');
           updateSaveIndicatorUI();
           success = true;
-          if (showFeedback) showToast('Đã lưu & đồng bộ lên Firebase thành công!');
+          if (showFeedback) showToast('Đã lưu tất cả các buổi & đồng bộ lên Firebase!');
         } catch (err) {
           updateSyncUI('offline', 'Chưa kết nối Firebase — dữ liệu đã lưu trên máy');
           updateSaveIndicatorUI();
@@ -940,39 +1051,39 @@
 
       async function pullFromFirebase(forceApply = false, showFeedback = false) {
         if (isSyncBusy) return;
-        if (!forceApply && hasUnsavedChanges) {
-          // Never overwrite unsaved local edits; push local edits instead
-          pushToFirebase(false);
-          return;
-        }
         isSyncBusy = true;
         updateSyncUI('syncing');
         try {
           const remote = await fetchWithFallback('GET');
+          hasSyncedOnce = true;
           lastSyncTime = Date.now();
           if (remote && typeof remote === 'object' && Array.isArray(remote.students)) {
             const remoteNorm = normalizeState(remote);
-            if (forceApply || (!hasUnsavedChanges && remoteNorm.updatedAt > state.updatedAt)) {
+            if (forceApply) {
               state = remoteNorm;
               hasUnsavedChanges = false;
               lastSavedLocalTime = Date.now();
-              try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-              } catch (e) { /* ignore */ }
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
               renderAll();
-              if (showFeedback) showToast('Đã tải dữ liệu mới nhất từ Firebase!');
-            } else if (showFeedback) {
-              showToast('Dữ liệu trên máy đang là bản mới nhất.');
+              if (showFeedback) showToast(`Đã tải đủ ${state.sessions.length} buổi học từ Firebase!`);
+            } else {
+              const prevCount = state.sessions.length;
+              const prevUpdated = state.updatedAt;
+              const merged = mergeStates(state, remoteNorm);
+              const changed = merged.sessions.length !== prevCount || merged.updatedAt !== prevUpdated || state.updatedAt === 0;
+              state = merged;
+              if (!hasUnsavedChanges) {
+                lastSavedLocalTime = Date.now();
+              }
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+              if (changed) renderAll();
+              if (showFeedback) showToast(`Đã đồng bộ đủ ${state.sessions.length} buổi học!`);
             }
           } else if (forceApply) {
             if (showFeedback) showToast('Chưa có dữ liệu trên nhánh Firebase này.', 'warning');
-          } else {
+          } else if (state.updatedAt > 0 && fbConfig.autoSync) {
             isSyncBusy = false;
-            if (fbConfig.autoSync) {
-              await pushToFirebase(false);
-            } else {
-              updateSyncUI('synced');
-            }
+            await pushToFirebase(false);
             return;
           }
           updateSyncUI('synced');
@@ -1226,6 +1337,117 @@
         return count;
       }
 
+      function getStudentCumulativeStats(studentId) {
+        const st = state.students.find(x => x.id === studentId);
+        const sessionsAsc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
+        const paidSessions = [];
+        const unpaidSessions = [];
+        const absentSessions = [];
+        let paidSessionAmount = 0;
+        let unpaidSessionAmount = 0;
+
+        for (const sess of sessionsAsc) {
+          const rec = sess.records ? sess.records[studentId] : '';
+          const fee = Number(sess.fee) || state.defaultFee;
+          if (rec === 'paid') {
+            paidSessions.push({ date: sess.date, fee });
+            paidSessionAmount += fee;
+          } else if (rec === 'unpaid') {
+            unpaidSessions.push({ date: sess.date, fee });
+            unpaidSessionAmount += fee;
+          } else if (rec === 'absent') {
+            absentSessions.push({ date: sess.date });
+          }
+        }
+
+        const oldDebtPaidItems = (state.oldDebtPayments || []).filter(p => p.studentId === studentId);
+        const oldDebtPaidAmount = oldDebtPaidItems.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        const oldSessionsRemaining = st ? Math.max(0, Math.floor(Number(st.oldDebtSessions) || 0)) : 0;
+        const oldDebtRemainingAmount = oldSessionsRemaining * state.defaultFee;
+
+        return {
+          paidSessions,
+          unpaidSessions,
+          absentSessions,
+          paidSessionAmount,
+          oldDebtPaidAmount,
+          totalPaidAll: paidSessionAmount + oldDebtPaidAmount,
+          unpaidSessionAmount,
+          oldSessionsRemaining,
+          oldDebtRemainingAmount,
+          totalDebtAll: unpaidSessionAmount + oldDebtRemainingAmount,
+          totalDebtSessionsAll: unpaidSessions.length + oldSessionsRemaining
+        };
+      }
+
+      function openStudentLedgerModal(studentId) {
+        const st = state.students.find(x => x.id === studentId);
+        if (!st) return;
+        const cum = getStudentCumulativeStats(studentId);
+
+        const paidTags = cum.paidSessions.length > 0
+          ? cum.paidSessions.map(x => `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 text-xs font-medium">${formatFullDateDMY(x.date)} (${formatVND(x.fee)})</span>`).join('')
+          : '<span class="text-xs text-slate-400">Chưa có buổi nào</span>';
+
+        const unpaidTags = cum.unpaidSessions.length > 0
+          ? cum.unpaidSessions.map(x => `<span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-xs font-semibold">${formatFullDateDMY(x.date)} (${formatVND(x.fee)})</span>`).join('')
+          : '<span class="text-xs text-slate-400">Không nợ buổi nào trong app</span>';
+
+        const absentTags = cum.absentSessions.length > 0
+          ? cum.absentSessions.map(x => `<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-xs font-medium">${formatFullDateDMY(x.date)}</span>`).join('')
+          : '<span class="text-xs text-slate-400">Chưa vắng buổi nào</span>';
+
+        openModal({
+          title: `Chiết tính học phí — ${st.name}`,
+          bodyHtml: `
+            <div class="space-y-3 text-xs">
+              <div class="grid grid-cols-2 gap-2">
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100">
+                  <div class="text-emerald-700 font-medium">Tổng đã đóng (tất cả ngày)</div>
+                  <div class="text-lg font-extrabold text-emerald-800 mt-0.5">${formatVND(cum.totalPaidAll)}</div>
+                  <div class="text-[11px] text-emerald-600">${cum.paidSessions.length} buổi${cum.oldDebtPaidAmount > 0 ? ` + ${formatVND(cum.oldDebtPaidAmount)} nợ cũ` : ''}</div>
+                </div>
+                <div class="p-3 rounded-xl ${cum.totalDebtAll > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'} border">
+                  <div class="${cum.totalDebtAll > 0 ? 'text-rose-700' : 'text-slate-500'} font-medium">Tổng còn nợ</div>
+                  <div class="text-lg font-extrabold ${cum.totalDebtAll > 0 ? 'text-rose-700' : 'text-slate-400'} mt-0.5">${formatVND(cum.totalDebtAll)}</div>
+                  <div class="text-[11px] ${cum.totalDebtAll > 0 ? 'text-rose-600' : 'text-slate-400'}">${cum.totalDebtSessionsAll} buổi (${cum.oldSessionsRemaining} cũ + ${cum.unpaidSessions.length} mới)</div>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <div class="font-bold text-slate-700">Các buổi đã đóng (${cum.paidSessions.length} buổi):</div>
+                <div class="flex flex-wrap gap-1">${paidTags}</div>
+              </div>
+
+              <div class="space-y-1">
+                <div class="font-bold text-slate-700">Các buổi còn nợ (${cum.unpaidSessions.length} buổi${cum.oldSessionsRemaining > 0 ? ` + ${cum.oldSessionsRemaining} buổi nợ cũ` : ''}):</div>
+                <div class="flex flex-wrap gap-1">${unpaidTags}</div>
+              </div>
+
+              <div class="space-y-1">
+                <div class="font-bold text-slate-700">Các buổi vắng (${cum.absentSessions.length} buổi):</div>
+                <div class="flex flex-wrap gap-1">${absentTags}</div>
+              </div>
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" id="modalCopyStudentLedger" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">Sao chép gửi PH</button>
+            <button type="button" id="modalCloseLedger" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">Đóng</button>
+          `
+        });
+
+        document.getElementById('modalCloseLedger').addEventListener('click', closeModal);
+        document.getElementById('modalCopyStudentLedger').addEventListener('click', () => {
+          const lines = [
+            `📄 CHIẾT TÍNH HỌC PHÍ — ${st.name} (${state.className})`,
+            `✅ Đã đóng: ${cum.paidSessions.length} buổi — Tổng ${formatVND(cum.totalPaidAll)}` + (cum.paidSessions.length > 0 ? ` (${cum.paidSessions.map(x => formatFullDateDMY(x.date)).join(', ')})` : ''),
+            `⏳ Còn nợ: ${cum.totalDebtSessionsAll} buổi — Tổng ${formatVND(cum.totalDebtAll)}` + (cum.oldSessionsRemaining > 0 ? ` [gồm ${cum.oldSessionsRemaining} buổi nợ cũ]` : '') + (cum.unpaidSessions.length > 0 ? ` (${cum.unpaidSessions.map(x => formatFullDateDMY(x.date)).join(', ')})` : ''),
+            `📅 Vắng: ${cum.absentSessions.length} buổi` + (cum.absentSessions.length > 0 ? ` (${cum.absentSessions.map(x => formatFullDateDMY(x.date)).join(', ')})` : '')
+          ];
+          copyToClipboard(lines.join('\n'));
+        });
+      }
+
       function showToast(message, type = 'success') {
         const container = document.getElementById('toastContainer');
         if (!container) return;
@@ -1429,6 +1651,33 @@
             select.appendChild(opt);
           }
         });
+
+        const pillsBar = document.getElementById('sessionPillsBar');
+        if (pillsBar) {
+          const today = getTodayISO();
+          const hasToday = sorted.some(s => s.date === today);
+          const pillsHtml = sorted.map(s => {
+            const isCur = s.id === state.currentSessionId;
+            const countMarked = Object.keys(s.records || {}).length;
+            return `
+              <button type="button" data-action="switch-session-pill" data-session-id="${s.id}"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition whitespace-nowrap ${
+                  isCur
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                }">
+                ${formatFullDateDMY(s.date)}${countMarked > 0 ? ` <span class="opacity-75">(${countMarked})</span>` : ''}
+              </button>
+            `;
+          }).join('');
+          const addTodayBtn = !hasToday ? `
+            <button type="button" data-action="quick-add-today"
+              class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-dashed border-emerald-400 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100 transition whitespace-nowrap">
+              + Buổi hôm nay (${formatShortDate(today)})
+            </button>
+          ` : '';
+          pillsBar.innerHTML = `<span class="text-[11px] font-semibold text-slate-400 shrink-0 mr-1">Các ngày đã lưu (${sorted.length}):</span>` + addTodayBtn + pillsHtml;
+        }
       }
 
       function renderSessionReconcileBar() {
@@ -1521,6 +1770,7 @@
           const status = sess.records[st.id] || '';
           const isMonthly = st.paymentType === 'monthly';
           const debtInfo = getStudentDebtInfo(st.id);
+          const cumInfo = getStudentCumulativeStats(st.id);
           const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
           const mInfo = isMonthly ? getMonthlyInfo(st) : null;
 
@@ -1607,6 +1857,12 @@
                         <span>Tổng nợ ${formatVND(debtInfo.debtAmount)} (${debtInfo.totalDebtSessions} buổi)</span>
                       </button>
                     ` : ''}
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-slate-500 flex items-center gap-2 flex-wrap">
+                    <span>Luỹ kế: <strong class="text-emerald-700">đóng ${cumInfo.paidSessions.length} buổi (${formatVND(cumInfo.totalPaidAll)})</strong></span>
+                    ${cumInfo.totalDebtAll > 0 ? `<span>• <strong class="text-rose-600">nợ ${cumInfo.totalDebtSessionsAll} buổi (${formatVND(cumInfo.totalDebtAll)})</strong></span>` : ''}
+                    <button type="button" data-action="open-ledger" data-student-id="${st.id}"
+                      class="text-blue-600 hover:text-blue-800 font-semibold underline decoration-dotted">Chiết tính</button>
                   </div>
                   ${absInfo.count > 0 ? `
                     <div class="mt-0.5 text-[11px] text-slate-500">
@@ -2084,9 +2340,37 @@
           }
         }
 
-        // Per-Session Collection Statistics
+        // Per-Session Collection Statistics + All-Sessions Cumulative Bar
         const histContainer = document.getElementById('sessionHistoryContainer');
         const sortedSessions = [...state.sessions].sort((a, b) => b.date.localeCompare(a.date));
+
+        const cumBar = document.getElementById('allSessionsCumulativeBar');
+        if (cumBar) {
+          let sumExpected = 0, sumPaidSess = 0, sumMissingSess = 0, sumOldPaid = 0, sumMonthlyPaid = 0;
+          sortedSessions.forEach(s => {
+            const st = getSessionCollectionStats(s);
+            sumExpected += st.expectedAmount;
+            sumPaidSess += st.paidAmount;
+            sumMissingSess += st.missingAmount;
+          });
+          (state.oldDebtPayments || []).forEach(p => { sumOldPaid += Number(p.amount) || 0; });
+          (state.monthlyPayments || []).forEach(p => { sumMonthlyPaid += Number(p.amount) || 0; });
+          const sumAllCash = sumPaidSess + sumOldPaid + sumMonthlyPaid;
+
+          cumBar.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="font-bold text-slate-800">Luỹ kế tất cả ${sortedSessions.length} buổi đã lưu:</div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600">
+                <span>Tổng dự thu buổi: <strong class="text-slate-900">${formatVND(sumExpected)}</strong></span>
+                <span>Thu đóng buổi: <strong class="text-emerald-700">${formatVND(sumPaidSess)}</strong></span>
+                <span>Còn thiếu các buổi: <strong class="${sumMissingSess > 0 ? 'text-amber-700' : 'text-slate-400'}">${formatVND(sumMissingSess)}</strong></span>
+                <span>Thu nợ cũ: <strong class="text-blue-700">${formatVND(sumOldPaid)}</strong></span>
+                <span>Thu tháng: <strong class="text-indigo-700">${formatVND(sumMonthlyPaid)}</strong></span>
+                <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold">Tổng đã thu: ${formatVND(sumAllCash)}</span>
+              </div>
+            </div>
+          `;
+        }
 
         histContainer.innerHTML = sortedSessions.map(s => {
           const st = getSessionCollectionStats(s);
@@ -2754,6 +3038,8 @@
         });
         document.getElementById('modalCancel').addEventListener('click', closeModal);
         document.getElementById('modalConfirmDelSess').addEventListener('click', () => {
+          state.deletedSessionIds = state.deletedSessionIds || [];
+          if (!state.deletedSessionIds.includes(sess.id)) state.deletedSessionIds.push(sess.id);
           state.sessions = state.sessions.filter(s => s.id !== sess.id);
           state.currentSessionId = state.sessions[state.sessions.length - 1].id;
           saveState();
@@ -2761,6 +3047,32 @@
           renderAll();
           showToast('Đã xoá buổi học.');
         });
+      });
+
+      // Quick Date Pills Bar clicks
+      document.getElementById('sessionPillsBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        if (action === 'switch-session-pill') {
+          state.currentSessionId = btn.dataset.sessionId;
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+          renderAll();
+        } else if (action === 'quick-add-today') {
+          const today = getTodayISO();
+          const newSess = {
+            id: 's_' + Date.now(),
+            date: today,
+            fee: state.defaultFee,
+            note: '',
+            records: {}
+          };
+          state.sessions.push(newSess);
+          state.currentSessionId = newSess.id;
+          saveState();
+          renderAll();
+          showToast(`Đã tạo buổi học hôm nay (${formatFullDateDMY(today)})`);
+        }
       });
 
       // Delegated clicks inside Tab 1
@@ -2774,6 +3086,7 @@
         else if (action === 'inc-old-debt') adjustOldDebt(studentId, 1);
         else if (action === 'dec-old-debt') adjustOldDebt(studentId, -1);
         else if (action === 'pay-monthly') openPayMonthlyModal(studentId);
+        else if (action === 'open-ledger') openStudentLedgerModal(studentId);
       });
 
       document.getElementById('monthlySessionSelect').addEventListener('change', (e) => {
