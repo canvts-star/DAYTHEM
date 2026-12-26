@@ -6,6 +6,7 @@
   <title>Thu Học Phí Hàng Buổi & Theo Tháng — Lớp 3, 5, 7 : 7G</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -310,11 +311,18 @@
           <h2 class="text-base font-bold text-slate-900">Bảng theo dõi điểm danh, nợ cũ & thu tiền</h2>
           <p class="text-xs text-slate-500 mt-0.5">Chạm ô ngày để đổi: <span class="font-semibold text-emerald-700">✓ Đã đóng</span> → <span class="font-semibold text-amber-600">Nợ</span> → <span class="font-semibold text-slate-400">— Vắng</span> (HS đóng tháng hiển thị <span class="font-semibold text-indigo-700">● Có mặt</span>)</p>
         </div>
-        <button id="btnExportCsvMatrix" type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition shrink-0">
-          <i data-lucide="download" class="w-4 h-4"></i>
-          <span>Xuất file Excel (CSV)</span>
-        </button>
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+          <button id="btnExportExcelMatrix" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Xuất mẫu Excel (.xlsx)</span>
+          </button>
+          <button id="btnExportCsvMatrix" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Xuất file Excel (CSV)</span>
+          </button>
+        </div>
       </div>
 
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
@@ -384,11 +392,18 @@
             </h2>
             <p class="text-xs text-slate-500">Đối chiếu dự thu buổi, thực thu, số tiền thiếu và các khoản thu nợ cũ / thu tháng trong cùng ngày</p>
           </div>
-          <button id="btnCopySessionStats" type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition shrink-0">
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-            <span>Sao chép thống kê</span>
-          </button>
+          <div class="flex items-center gap-2 shrink-0 flex-wrap">
+            <button id="btnExportExcelStats" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+              <span>Xuất mẫu Excel (.xlsx)</span>
+            </button>
+            <button id="btnCopySessionStats" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Sao chép thống kê</span>
+            </button>
+          </div>
         </div>
         <div id="allSessionsCumulativeBar" class="p-3.5 sm:px-4 bg-slate-50 border-b border-slate-200"></div>
         <div id="sessionHistoryContainer" class="divide-y divide-slate-100"></div>
@@ -1310,7 +1325,10 @@
         const currentCycleSessions = Math.max(0, totalAttended - settled);
         const paidMonths = (state.monthlyPayments || []).filter(p => p.studentId === student.id);
         const paidTotalAmount = paidMonths.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-        const isDue = currentCycleSessions >= target;
+        const owedMonths = Math.floor(currentCycleSessions / target);
+        const monthlyFeeVal = state.monthlyFee || (state.defaultFee * target);
+        const owedMonthlyAmount = owedMonths * monthlyFeeVal;
+        const isDue = owedMonths >= 1;
         const pct = Math.min(100, Math.round((currentCycleSessions / target) * 100));
 
         return {
@@ -1320,6 +1338,8 @@
           appAttendedCount: attendedDates.length,
           attendedDates,
           currentCycleSessions,
+          owedMonths,
+          owedMonthlyAmount,
           paidMonthsCount: paidMonths.length,
           paidTotalAmount,
           isDue,
@@ -2084,8 +2104,10 @@
                 </th>
               `).join('')}
               <th class="px-3 py-3 text-left min-w-[145px] bg-slate-50 text-slate-700 border-r border-slate-200">Vắng ${formatMonthLabel(getActiveMonthKey())}</th>
-              <th class="px-3 py-3 text-right min-w-[95px] bg-emerald-50/60 text-emerald-800">Đã đóng</th>
-              <th class="px-3 py-3 text-right min-w-[95px] bg-rose-50/60 text-rose-800">Nợ / Tiến độ</th>
+              <th class="px-3 py-3 text-right min-w-[95px] bg-emerald-50/60 text-emerald-800 border-r border-slate-200">Đã đóng</th>
+              <th class="px-3 py-3 text-center min-w-[95px] bg-rose-50/60 text-rose-800 border-r border-slate-200">Tổng buổi nợ</th>
+              <th class="px-3 py-3 text-center min-w-[105px] bg-indigo-50/60 text-indigo-800 border-r border-slate-200">Tháng còn thiếu</th>
+              <th class="px-3 py-3 text-right min-w-[95px] bg-amber-50/60 text-amber-900">Tiền còn nợ</th>
             </tr>
           </thead>
         `;
@@ -2162,15 +2184,29 @@
                   ? `<span class="font-bold text-rose-600">${absInfo.count} buổi</span> <span class="text-[11px] text-slate-500">(${absInfo.dates.map(formatFullDateDMY).join(', ')})</span>`
                   : '<span class="text-slate-400">0 buổi</span>'}
               </td>
-              <td class="px-3 py-2 text-right text-xs font-semibold text-emerald-700 bg-emerald-50/30 whitespace-nowrap">
+              <td class="px-3 py-2 text-right text-xs font-semibold text-emerald-700 bg-emerald-50/30 border-r border-slate-100 whitespace-nowrap">
                 ${paidAmount > 0 ? formatVND(paidAmount) : '0đ'}
               </td>
-              <td class="px-3 py-2 text-right text-xs font-bold whitespace-nowrap ${
-                isMonthly
-                  ? (mInfo.isDue ? 'text-amber-700 bg-amber-50/60' : 'text-indigo-700 bg-indigo-50/30')
-                  : (debtInfo.debtAmount > 0 ? 'text-rose-600 bg-rose-50/40' : 'text-slate-400')
+              <td class="px-3 py-2 text-center text-xs font-bold border-r border-slate-100 whitespace-nowrap ${
+                !isMonthly && debtInfo.totalDebtSessions > 0 ? 'text-rose-600 bg-rose-50/40' : 'text-slate-400'
               }">
-                ${isMonthly ? `${mInfo.currentCycleSessions}/${mInfo.target} buổi` : (debtInfo.debtAmount > 0 ? formatVND(debtInfo.debtAmount) : '0đ')}
+                ${isMonthly ? '—' : (debtInfo.totalDebtSessions > 0 ? `${debtInfo.totalDebtSessions} buổi` : '0')}
+              </td>
+              <td class="px-3 py-2 text-center text-xs font-bold border-r border-slate-100 whitespace-nowrap ${
+                isMonthly
+                  ? (mInfo.owedMonths > 0 ? 'text-amber-700 bg-amber-50/60' : 'text-indigo-700 bg-indigo-50/20')
+                  : 'text-slate-400'
+              }">
+                ${isMonthly
+                  ? (mInfo.owedMonths > 0
+                      ? `${mInfo.owedMonths} tháng <span class="font-normal text-[10px]">(${mInfo.currentCycleSessions}/${mInfo.target}b)</span>`
+                      : `0 <span class="font-normal text-[10px]">(${mInfo.currentCycleSessions}/${mInfo.target}b)</span>`)
+                  : '—'}
+              </td>
+              <td class="px-3 py-2 text-right text-xs font-bold whitespace-nowrap ${
+                (isMonthly ? mInfo.owedMonthlyAmount : debtInfo.debtAmount) > 0 ? 'text-rose-600 bg-amber-50/40' : 'text-slate-400'
+              }">
+                ${formatVND(isMonthly ? mInfo.owedMonthlyAmount : debtInfo.debtAmount)}
               </td>
             </tr>
           `;
@@ -2180,14 +2216,22 @@
         let grandPaid = 0;
         let grandDebt = 0;
         let totalOldSessions = 0;
+        let totalUnpaidSessionsAll = 0;
+        let totalOwedMonthsAll = 0;
         state.students.forEach(st => {
           if (st.paymentType !== 'monthly') {
             const info = getStudentDebtInfo(st.id);
             totalOldSessions += info.oldSessions;
+            totalUnpaidSessionsAll += info.totalDebtSessions;
             grandDebt += info.debtAmount;
+          } else {
+            const mi = getMonthlyInfo(st);
+            totalOwedMonthsAll += mi.owedMonths;
+            grandDebt += mi.owedMonthlyAmount;
           }
         });
         (state.monthlyPayments || []).forEach(p => { grandPaid += Number(p.amount) || 0; });
+        (state.oldDebtPayments || []).forEach(p => { grandPaid += Number(p.amount) || 0; });
 
         const colTotals = sessionsAsc.map(s => {
           let sum = 0;
@@ -2213,7 +2257,9 @@
                 </td>
               `).join('')}
               <td class="px-3 py-2.5 border-r border-slate-200"></td>
-              <td class="px-3 py-2.5 text-right text-emerald-800 whitespace-nowrap">${formatVND(grandPaid)}</td>
+              <td class="px-3 py-2.5 text-right text-emerald-800 border-r border-slate-200 whitespace-nowrap">${formatVND(grandPaid)}</td>
+              <td class="px-3 py-2.5 text-center text-rose-700 border-r border-slate-200 whitespace-nowrap">${totalUnpaidSessionsAll} buổi</td>
+              <td class="px-3 py-2.5 text-center text-indigo-700 border-r border-slate-200 whitespace-nowrap">${totalOwedMonthsAll} tháng</td>
               <td class="px-3 py-2.5 text-right text-rose-700 whitespace-nowrap">${formatVND(grandDebt)}</td>
             </tr>
           </tfoot>
@@ -2873,25 +2919,54 @@
         return lines.join('\n');
       }
 
-      function exportMatrixCsv() {
+      function buildSummaryExportData() {
         const sessionsAsc = [...state.sessions].sort((a, b) => a.date.localeCompare(b.date));
         const activeMonth = getActiveMonthKey();
-        const headers = ['STT', 'Họ tên', 'Hình thức', 'Trạng thái', 'Ghi chú', 'Nợ cũ / Buổi cũ', ...sessionsAsc.map(s => formatFullDateDMY(s.date)), `Số buổi vắng (${formatMonthLabel(activeMonth)})`, 'Các ngày vắng', 'Đã đóng (VNĐ)', 'Nợ / Tiến độ tháng'];
+        const headers = [
+          'STT',
+          'Họ tên',
+          'Hình thức đóng',
+          'Trạng thái',
+          'Ghi chú',
+          'Nợ cũ / Buổi cũ',
+          ...sessionsAsc.map(s => formatFullDateDMY(s.date)),
+          `Số buổi vắng (${formatMonthLabel(activeMonth)})`,
+          'Các ngày vắng',
+          'Tổng đã đóng (VNĐ)',
+          'Tổng số buổi còn nợ (HS theo buổi)',
+          'Số tháng còn thiếu (HS đóng tháng)',
+          'Tiến độ tháng hiện tại',
+          'Tổng tiền còn nợ (VNĐ)'
+        ];
+
+        let sumAbsent = 0;
+        let sumPaidAll = 0;
+        let sumUnpaidSessions = 0;
+        let sumOwedMonths = 0;
+        let sumDebtMoney = 0;
 
         const rows = state.students.map((st, idx) => {
           const isMonthly = st.paymentType === 'monthly';
           const debtInfo = getStudentDebtInfo(st.id);
+          const cumInfo = getStudentCumulativeStats(st.id);
           const absInfo = getStudentMonthlyAbsences(st.id, activeMonth);
           const mInfo = isMonthly ? getMonthlyInfo(st) : null;
-          let paidSum = isMonthly ? mInfo.paidTotalAmount : 0;
+
+          const paidTotal = isMonthly ? mInfo.paidTotalAmount : cumInfo.totalPaidAll;
+          const unpaidSessVal = isMonthly ? '' : debtInfo.totalDebtSessions;
+          const owedMonthVal = isMonthly ? mInfo.owedMonths : '';
+          const progressStr = isMonthly ? `${mInfo.currentCycleSessions}/${mInfo.target} buổi` : '';
+          const debtMoney = isMonthly ? mInfo.owedMonthlyAmount : debtInfo.debtAmount;
+
+          sumAbsent += absInfo.count;
+          sumPaidAll += paidTotal;
+          if (!isMonthly) sumUnpaidSessions += debtInfo.totalDebtSessions;
+          if (isMonthly) sumOwedMonths += mInfo.owedMonths;
+          sumDebtMoney += debtMoney;
 
           const cells = sessionsAsc.map(s => {
-            const stStatus = s.records[st.id] || 'absent';
-            const fee = Number(s.fee) || state.defaultFee;
-            if (stStatus === 'paid') {
-              paidSum += fee;
-              return 'Đã đóng';
-            }
+            const stStatus = s.records[st.id] || '';
+            if (stStatus === 'paid') return 'Đã đóng';
             if (stStatus === 'unpaid') return 'Nợ';
             if (stStatus === 'monthly_present') return 'Có mặt (Tháng)';
             if (stStatus === 'absent') return 'Vắng';
@@ -2908,24 +2983,155 @@
             ...cells,
             absInfo.count,
             absInfo.dates.map(formatFullDateDMY).join(', '),
-            paidSum,
-            isMonthly ? `${mInfo.currentCycleSessions}/${mInfo.target} buổi` : debtInfo.debtAmount
+            paidTotal,
+            unpaidSessVal,
+            owedMonthVal,
+            progressStr,
+            debtMoney
           ];
         });
 
-        const csvLines = [headers, ...rows].map(row =>
+        const totalRow = [
+          '',
+          'TỔNG CỘNG',
+          '',
+          '',
+          '',
+          '',
+          ...sessionsAsc.map(s => {
+            let cnt = 0;
+            state.students.forEach(st => { if (s.records[st.id] === 'paid' || s.records[st.id] === 'monthly_present') cnt++; });
+            return `${cnt} HS`;
+          }),
+          sumAbsent,
+          '',
+          sumPaidAll,
+          sumUnpaidSessions,
+          sumOwedMonths,
+          '',
+          sumDebtMoney
+        ];
+
+        return { headers, rows, totalRow, sessionsAsc, activeMonth };
+      }
+
+      function exportMatrixCsv() {
+        const { headers, rows, totalRow } = buildSummaryExportData();
+        const csvLines = [headers, ...rows, totalRow].map(row =>
           row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')
         );
         const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `thu-hoc-phi-${getTodayISO()}.csv`;
+        a.download = `thong-ke-hoc-phi-${getTodayISO()}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         showToast('Đã tải xuống file Excel (CSV).');
+      }
+
+      function exportExcelWorkbook() {
+        if (!window.XLSX) {
+          exportMatrixCsv();
+          return;
+        }
+        const { headers, rows, totalRow, sessionsAsc } = buildSummaryExportData();
+        const wb = XLSX.utils.book_new();
+
+        // Sheet 1: Bang_Tong_Hop
+        const sheet1AoA = [
+          [`BẢNG THỐNG KÊ THU HỌC PHÍ — ${state.className}`],
+          [`Ngày xuất: ${formatFullDateDMY(getTodayISO())} | Học phí: ${formatVND(state.defaultFee)}/buổi | Đóng tháng: ${state.monthlyTargetSessions} buổi = ${formatVND(state.monthlyFee)}`],
+          [],
+          headers,
+          ...rows,
+          totalRow
+        ];
+        const ws1 = XLSX.utils.aoa_to_sheet(sheet1AoA);
+        ws1['!cols'] = [
+          { wch: 5 }, { wch: 18 }, { wch: 13 }, { wch: 11 }, { wch: 16 }, { wch: 14 },
+          ...sessionsAsc.map(() => ({ wch: 13 })),
+          { wch: 16 }, { wch: 26 }, { wch: 18 }, { wch: 20 }, { wch: 20 }, { wch: 16 }, { wch: 18 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws1, 'Bang_Tong_Hop');
+
+        // Sheet 2: Thong_Ke_Tung_Buoi
+        const sessHeaders = [
+          'Ngày học', 'Trạng thái đối chiếu', 'HS đóng buổi có mặt', 'HS đã đóng', 'HS nợ buổi',
+          'HS vắng', 'HS tháng có mặt', 'Dự thu buổi (VNĐ)', 'Thực thu buổi (VNĐ)',
+          'Thiếu so với buổi (VNĐ)', 'Thu nợ cũ trong ngày (VNĐ)', 'Thu tháng trong ngày (VNĐ)',
+          'Tổng thực nhận (VNĐ)', 'Danh sách HS thiếu buổi'
+        ];
+        let tExp = 0, tPaid = 0, tMiss = 0, tOld = 0, tMonth = 0, tCash = 0;
+        const sessRows = [...sessionsAsc].reverse().map(s => {
+          const st = getSessionCollectionStats(s);
+          tExp += st.expectedAmount;
+          tPaid += st.paidAmount;
+          tMiss += st.missingAmount;
+          tOld += st.oldDebtAmount;
+          tMonth += st.monthlyAmount;
+          tCash += st.totalCashIn;
+          return [
+            formatDateVN(s.date), st.statusLabel, st.paidCount + st.unpaidCount, st.paidCount, st.unpaidCount,
+            st.absentCount, st.monthlyPresentCount, st.expectedAmount, st.paidAmount,
+            st.missingAmount, st.oldDebtAmount, st.monthlyAmount, st.totalCashIn, st.unpaidNames.join(', ')
+          ];
+        });
+        const sessTotalRow = ['TỔNG CỘNG', '', '', '', '', '', '', tExp, tPaid, tMiss, tOld, tMonth, tCash, ''];
+        const ws2 = XLSX.utils.aoa_to_sheet([
+          [`THỐNG KÊ ĐỐI CHIẾU THU TỪNG BUỔI — ${state.className}`],
+          [],
+          sessHeaders,
+          ...sessRows,
+          sessTotalRow
+        ]);
+        ws2['!cols'] = [
+          { wch: 18 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 12 },
+          { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 18 },
+          { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 30 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws2, 'Thong_Ke_Tung_Buoi');
+
+        // Sheet 3: Cong_No_Va_Thang
+        const debtHeaders = [
+          'STT', 'Họ tên', 'Hình thức đóng', 'Tổng số buổi còn nợ (theo buổi)',
+          'Số tháng còn thiếu (theo tháng)', 'Tiến độ / Chi tiết nợ', 'Tổng tiền còn nợ (VNĐ)'
+        ];
+        const debtRows = [];
+        let dIdx = 1;
+        state.students.forEach(st => {
+          if (st.paymentType === 'monthly') {
+            const mi = getMonthlyInfo(st);
+            debtRows.push([
+              dIdx++, st.name, 'Theo tháng', '', mi.owedMonths,
+              `${mi.currentCycleSessions}/${mi.target} buổi (Đã đóng ${mi.paidMonthsCount} tháng)`,
+              mi.owedMonthlyAmount
+            ]);
+          } else {
+            const di = getStudentDebtInfo(st.id);
+            if (di.totalDebtSessions > 0) {
+              const parts = [];
+              if (di.oldSessions > 0) parts.push(`${di.oldSessions} buổi nợ cũ`);
+              if (di.unpaidSessions.length > 0) parts.push(`Nợ ngày: ${di.unpaidSessions.map(x => formatFullDateDMY(x.date)).join(', ')}`);
+              debtRows.push([
+                dIdx++, st.name, 'Theo buổi', di.totalDebtSessions, '', parts.join(' | '), di.debtAmount
+              ]);
+            }
+          }
+        });
+        const ws3 = XLSX.utils.aoa_to_sheet([
+          [`DANH SÁCH CÔNG NỢ & THEO DÕI ĐÓNG THÁNG — ${state.className}`],
+          [],
+          debtHeaders,
+          ...debtRows
+        ]);
+        ws3['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 36 }, { wch: 18 }];
+        XLSX.utils.book_append_sheet(wb, ws3, 'Cong_No_Va_Thang');
+
+        XLSX.writeFile(wb, `thong-ke-hoc-phi-${getTodayISO()}.xlsx`);
+        showToast('Đã xuất mẫu thống kê Excel (.xlsx) gồm 3 sheet!');
       }
 
       // Event Listeners
@@ -3153,6 +3359,8 @@
       });
 
       document.getElementById('btnExportCsvMatrix').addEventListener('click', exportMatrixCsv);
+      document.getElementById('btnExportExcelMatrix').addEventListener('click', exportExcelWorkbook);
+      document.getElementById('btnExportExcelStats').addEventListener('click', exportExcelWorkbook);
 
       // Delegated clicks inside Tab 4 Debt & History
       document.getElementById('debtListContainer').addEventListener('click', (e) => {
